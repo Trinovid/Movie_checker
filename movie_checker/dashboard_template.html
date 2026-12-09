@@ -560,7 +560,7 @@
   function renderUpgrades() {
     $("#tab-upgrades").innerHTML = `
       <h2 class="section">Upgrade candidates</h2>
-      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, or stereo-only audio on an HD file.</p>
+      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file, or a file that can't be read.</p>
       ${upgrades.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th></tr></thead><tbody>
         ${upgrades.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${esc(m.resolution)}</td>
           <td>${esc(m.video_codec || "")}</td><td class="num">${fmt(m.video_bitrate_kbps || m.overall_bitrate_kbps)}</td>
