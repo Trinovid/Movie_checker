@@ -35,3 +35,23 @@ def test_best_match_prefers_exact_title_and_year():
     assert best_match(results, "Dune", 1984)["id"] == 1
     assert best_match(results, "Dune", 2021)["id"] == 2
     assert best_match([], "Dune", 2021) is None
+
+
+def test_search_widens_when_strict_year_has_no_exact_title():
+    from movie_checker.tmdb import TMDBClient
+    client = TMDBClient("dummy")
+    by_step = {  # TMDB dates '300' to 2007; the file says 2006
+        "primary_release_year": [{"id": 9, "title": "3000 km lidz Apsolitajai zemei", "release_date": "2006-05-01"}],
+        "year": [{"id": 1271, "title": "300", "release_date": "2007-03-07", "vote_count": 14000}],
+    }
+    calls = []
+
+    def fake_get(path, **params):
+        step = next((k for k in by_step if k in params), None)
+        calls.append(step)
+        return {"results": by_step.get(step, [])}
+
+    client._get = fake_get
+    results = client.search_movie("300", 2006)
+    assert calls == ["primary_release_year", "year"]   # stops once the exact title turns up
+    assert best_match(results, "300", 2006)["id"] == 1271

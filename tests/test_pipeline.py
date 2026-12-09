@@ -140,3 +140,9 @@ def test_upgrade_reasons():
     # HEVC gets a lower bitrate floor than H.264.
     assert upgrade_reasons({"resolution": "1080p", "video_codec": "H.265", "video_bitrate_kbps": 4000}) == []
     assert upgrade_reasons({"resolution": "1080p", "video_codec": "H.264", "video_bitrate_kbps": 4000})
+
+
+def test_connect_creates_missing_db_folder(tmp_path):
+    path = tmp_path / "new-out" / "test.db"
+    db.connect(str(path)).close()
+    assert path.exists()

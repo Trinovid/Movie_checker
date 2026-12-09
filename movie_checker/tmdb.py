@@ -78,13 +78,19 @@ class TMDBClient:
     # ------------------------------------------------------------------ endpoints
 
     def search_movie(self, title: str, year: int | None = None) -> list[dict]:
-        if year:
-            # Strict first, then loose (year matches any release date), then no year at all.
-            for key in ("primary_release_year", "year"):
-                results = self._get("/search/movie", query=title, **{key: year}).get("results", [])
-                if results:
-                    return results
-        return self._get("/search/movie", query=title).get("results", [])
+        # Strict year first, then loose (year matches any release date), then no year at all.
+        # Widen until a result has the exact title: a file's year is often the premiere year, one
+        # before TMDB's (the strict '300' 2006 search only finds other films).
+        want = _norm(title)
+        found: dict[int, dict] = {}
+        steps = [{"primary_release_year": year}, {"year": year}] if year else []
+        for extra in steps + [{}]:
+            for r in self._get("/search/movie", query=title, **extra).get("results", []):
+                found.setdefault(r["id"], r)
+            if any(want in (_norm(r.get("title") or ""), _norm(r.get("original_title") or ""))
+                   for r in found.values()):
+                break
+        return list(found.values())
 
     def movie(self, tmdb_id: int) -> dict:
         return self._get(f"/movie/{tmdb_id}")

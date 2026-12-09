@@ -13,7 +13,11 @@ JUNK_RE = re.compile(
     r"proper|repack|extended|unrated|imax|criterion|remastered|directors\.?cut)\b",
     re.IGNORECASE,
 )
-FOLDER_RE = re.compile(r"^(?P<title>.+?)\s*\((?P<year>(?:19|20)\d{2})\)")
+# 'Alien (1979)'; a leading 'YYYY - ' is dropped only when it repeats the bracketed year
+# ('1965 - Thunderball (1965)'), so titles such as '1917 (2019)' are kept.
+FOLDER_RE = re.compile(
+    r"^(?:(?P<pre>(?:19|20)\d{2})\s+-\s+(?=.*\((?P=pre)\)))?(?P<title>.+?)\s*\((?P<year>(?:19|20)\d{2})\)"
+)
 
 
 def _clean(text: str) -> str:

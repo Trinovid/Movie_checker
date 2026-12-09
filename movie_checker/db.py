@@ -90,6 +90,9 @@ FILE_COLUMNS = (
 
 
 def connect(path: str = "movie_checker.db") -> sqlite3.Connection:
+    folder = os.path.dirname(path)
+    if folder:  # --db can point into a folder that doesn't exist yet (e.g. a new --out-dir)
+        os.makedirs(folder, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
