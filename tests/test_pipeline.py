@@ -106,6 +106,7 @@ def test_full_pipeline(library, tmp_path):
     html = tmp_path / "dash.html"
     write_dashboard(report, str(html))
     assert "The Matrix Revolutions" in html.read_text()
+    assert "[hidden] { display: none !important; }" in html.read_text()  # demo badge stays hidden
 
     # Deleting a file removes it from the cache on the next scan.
     os.remove(library / "_misc" / "Totally.Unknown.Film.2005.mkv")

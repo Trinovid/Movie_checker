@@ -67,6 +67,7 @@
   }
 
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; }
   body {
     background: var(--bg); color: var(--text-primary);
@@ -472,7 +473,7 @@
   // ---------------------------------------------------------------- missing
   function renderMissing() {
     const card = p => `<a class="film" href="${TMDB(p.tmdb_id)}" target="_blank" rel="noopener">
-      ${poster(p, "", p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date)}</span>` : "")}
+      ${poster(p, "", p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date || "TBA")}</span>` : "")}
       <div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "TBA")} · ${esc(p.collection)}</div></a>`;
     $("#tab-missing").innerHTML = `
       <h2 class="section">Missing from your collections</h2>
