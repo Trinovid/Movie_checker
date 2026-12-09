@@ -79,16 +79,22 @@ class TMDBClient:
 
     def search_movie(self, title: str, year: int | None = None) -> list[dict]:
         # Strict year first, then loose (year matches any release date), then no year at all.
-        # Widen until a result has the exact title: a file's year is often the premiere year, one
-        # before TMDB's (the strict '300' 2006 search only finds other films).
-        want = _norm(title)
+        # Widen until a result's title starts with the guessed title as whole words. A file's year
+        # is often the premiere year, one before TMDB's (strict '300' 2006 finds only '3000 km...'),
+        # but a sequel cut to its base title ('Dune' 2024) is already found by the strict search.
+        want = _words(title)
         found: dict[int, dict] = {}
         steps = [{"primary_release_year": year}, {"year": year}] if year else []
         for extra in steps + [{}]:
+            # The no-year search is a last resort: once anything is found, it only adds films
+            # within a year, so 'Alien vs Predator' 2004 can't become a 2022 namesake.
+            near_only = bool(year and not extra and found)
             for r in self._get("/search/movie", query=title, **extra).get("results", []):
+                if near_only and abs(_year(r) - year) > 1:
+                    continue
                 found.setdefault(r["id"], r)
-            if any(want in (_norm(r.get("title") or ""), _norm(r.get("original_title") or ""))
-                   for r in found.values()):
+            if want and any(_words(r.get(k) or "")[: len(want)] == want
+                            for r in found.values() for k in ("title", "original_title")):
                 break
         return list(found.values())
 
@@ -101,10 +107,18 @@ class TMDBClient:
 
 # --------------------------------------------------------------------------- matching
 
-def _norm(text: str) -> str:
+def _year(result: dict) -> int:
+    y = (result.get("release_date") or "")[:4]
+    return int(y) if y.isdigit() else 0   # undated counts as far from any year
+
+
+def _words(text: str) -> list[str]:
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    text = text.lower().replace("&", "and")
-    return re.sub(r"[^a-z0-9]+", "", text)
+    return re.findall(r"[a-z0-9]+", text.lower().replace("&", "and"))
+
+
+def _norm(text: str) -> str:
+    return "".join(_words(text))
 
 
 def best_match(results: list[dict], title: str, year: int | None) -> dict | None:

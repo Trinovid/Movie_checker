@@ -55,3 +55,32 @@ def test_search_widens_when_strict_year_has_no_exact_title():
     results = client.search_movie("300", 2006)
     assert calls == ["primary_release_year", "year"]   # stops once the exact title turns up
     assert best_match(results, "300", 2006)["id"] == 1271
+
+
+def test_search_keeps_strict_hit_for_sequel_cut_to_base_title():
+    from movie_checker.tmdb import TMDBClient
+    client = TMDBClient("dummy")
+    calls = []
+
+    def fake_get(path, **params):   # guessit gives 'Friday The 13th' for 'Friday The 13th Part 2 (1981)'
+        calls.append(params.get("primary_release_year"))
+        return {"results": [{"id": 9725, "title": "Friday the 13th Part 2", "release_date": "1981-04-30"}]}
+
+    client._get = fake_get
+    results = client.search_movie("Friday The 13th", 1981)
+    assert calls == [1981]   # no widening, so 'Friday the 13th' (1980) can't take over
+    assert best_match(results, "Friday The 13th", 1981)["id"] == 9725
+
+
+def test_no_year_search_does_not_add_distant_namesakes():
+    from movie_checker.tmdb import TMDBClient
+    client = TMDBClient("dummy")
+
+    def fake_get(path, **params):
+        if "primary_release_year" in params or "year" in params:
+            return {"results": [{"id": 395, "title": "AVP: Alien vs. Predator", "release_date": "2004-08-12"}]}
+        return {"results": [{"id": 1, "title": "Alien vs Predator", "release_date": "2022-01-01"}]}
+
+    client._get = fake_get
+    assert best_match(client.search_movie("Alien vs Predator", 2004), "Alien vs Predator", 2004)["id"] == 395
+    assert [r["id"] for r in client.search_movie("Alien vs Predator")] == [1]   # no year: nothing filtered
