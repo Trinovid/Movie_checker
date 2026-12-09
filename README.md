@@ -23,17 +23,33 @@ That writes `demo_dashboard.html` and `demo_movie_list.xlsx`. Open the HTML file
 
 ### Run it on your own library
 
-1. Get a free TMDB API key: create an account, then go to **Settings → API** at https://www.themoviedb.org/settings/api. Either the "API Key" or the "API Read Access Token" works.
-2. Run:
+1. Get your own free TMDB API key: create an account, then go to **Settings → API** at https://www.themoviedb.org/settings/api. Either the "API Read Access Token" or the "API Key" works.
+2. Copy `.env.example` to `.env` and put your key in it:
+
+```
+TMDB_API_KEY=your_key_here
+```
+
+3. Run:
 
 ```bash
-export TMDB_API_KEY=your_key_here        # Windows PowerShell: $env:TMDB_API_KEY="your_key_here"
 python -m movie_checker /path/to/Movies
 ```
 
 You can pass several folders, e.g. `python -m movie_checker D:\Movies E:\4K`. The old `python Movie_Checker.py` still works: it asks for the folder if you don't give one.
 
 Without a key it still scans and writes the Excel file and dashboard, but it can't identify films or show collections.
+
+### Keeping your key private
+
+Everyone who uses this repo needs their own TMDB key. No key is included in the repo.
+
+- `.env` is listed in `.gitignore`, so the key in it is never committed. Only the empty `.env.example` template is.
+- You can also set `TMDB_API_KEY` as an environment variable instead. A variable that's already set takes priority over `.env`.
+- Avoid `--tmdb-key` on the command line: it ends up in your shell history.
+- The key is never written to the cache, the Excel file or the dashboard. Error messages never include it.
+- `tests/test_secrets.py` fails if anything that looks like a TMDB key is committed, or if `.env` stops being ignored.
+- If a key does get pushed by mistake, regenerate it on the TMDB API settings page. Deleting the commit isn't enough, because the old key stays in git history.
 
 ## Outputs
 

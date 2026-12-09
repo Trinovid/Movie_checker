@@ -39,6 +39,25 @@ def _outputs(conn, args, demo=False) -> None:
         + (f" · {s['unmatched']} unmatched" if s["unmatched"] else ""))
 
 
+def load_env_file(path: str = ".env") -> None:
+    """Load KEY=value lines from a local .env file into the environment (existing values win).
+
+    Keeps the TMDB key out of the code and the command line. The .env file is git-ignored.
+    """
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip().removeprefix("export ").strip()
+            value = value.strip().strip('"').strip("'")
+            if key and value:
+                os.environ.setdefault(key, value)
+
+
 def _client(args) -> TMDBClient | None:
     key = args.tmdb_key or os.environ.get("TMDB_API_KEY")
     if not key:
@@ -64,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     scan_opts.add_argument("--workers", type=int, default=4, help="parallel MediaInfo readers")
 
     tmdb_opts = argparse.ArgumentParser(add_help=False)
-    tmdb_opts.add_argument("--tmdb-key", help="TMDB API key or read-access token (or env TMDB_API_KEY)")
+    tmdb_opts.add_argument("--tmdb-key", help="TMDB API key or read-access token. Prefer TMDB_API_KEY in a .env file: "
+                           "a key typed on the command line ends up in your shell history")
     tmdb_opts.add_argument("--language", default="en-US", help="TMDB language for titles (default: %(default)s)")
     tmdb_opts.add_argument("--overrides", default="overrides.csv", help="manual matches CSV (default: %(default)s)")
     tmdb_opts.add_argument("--refresh", action="store_true", help="re-fetch all TMDB data and retry failed matches")
@@ -79,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("report", parents=[common], help="write Excel and dashboard from the cache")
     sub.add_parser("demo", parents=[common], help="write a demo dashboard from built-in sample data")
 
+    load_env_file()
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] not in {"run", "scan", "enrich", "report", "demo", "-h", "--help", "--version"}:
         argv = ["run", *argv]

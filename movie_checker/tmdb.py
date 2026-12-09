@@ -68,6 +68,11 @@ class TMDBClient:
                     time.sleep(2 ** attempt)
                     continue
                 raise TMDBError(f"Could not reach TMDB: {exc.reason}") from exc
+            except OSError as exc:  # timeouts, resets: never echo the URL, it can contain the key
+                if attempt < 4:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise TMDBError(f"Could not reach TMDB: {type(exc).__name__}") from None
         raise TMDBError(f"TMDB {path} kept rate-limiting; try again later.")
 
     # ------------------------------------------------------------------ endpoints
