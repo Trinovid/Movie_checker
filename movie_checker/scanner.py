@@ -176,6 +176,9 @@ def probe(path: str) -> FileInfo:
         _fill_from_tracks(info, media.tracks)
     except Exception as exc:  # noqa: BLE001
         info.error = f"Could not read tracks: {exc}"
+        return info
+    if not any(t.track_type == "Video" for t in media.tracks):
+        info.error = "No video track: the file may be damaged or an unfinished download"
     return info
 
 

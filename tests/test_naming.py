@@ -26,6 +26,19 @@ def test_folder_name_wins():
     assert guess_title_year(path) == ("Alien", 1979)
 
 
+@pytest.mark.parametrize("path, expected", [
+    ("/m/Aliens DC (1986) [1080p]/Aliens.Directors.Cut.1986.1080p.mp4", ("Aliens", 1986)),
+    ("/m/SAW II UNRATED (2005) [1080p]/Saw.II.UNRATED.2005.1080p.mp4", ("SAW II", 2005)),
+    ("/m/Wall Street REMASTERED (1987) [1080p]/x.mp4", ("Wall Street", 1987)),
+    ("/m/House AKA Hausu 1977 Criterion Collection 1080p/House AKA Hausu 1977 Criterion 1080p.mkv", ("House", 1977)),
+    ("/m/x/Dalkomhan.insaeng.aka.A.Bittersweet.Life.2005.Remastered.BluRay.1080p.mkv", ("Dalkomhan insaeng", 2005)),
+    ("/m/Outrage Aka Autoreiji (2010) 1080p/Outrage 2010 1080p.mkv", ("Outrage", 2010)),
+    ("/m/Akira (1988)/Akira.1988.mkv", ("Akira", 1988)),
+])
+def test_edition_tags_and_aka_removed(path, expected):
+    assert guess_title_year(path) == expected
+
+
 def test_file_name_used_without_tidy_folder():
     title, year = guess_title_year("/downloads/The.Dark.Knight.2008.1080p.BluRay.x264.mkv")
     assert (title, year) == ("The Dark Knight", 2008)

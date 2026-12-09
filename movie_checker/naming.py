@@ -19,6 +19,13 @@ FOLDER_RE = re.compile(
     r"^(?:(?P<pre>(?:19|20)\d{2})\s+-\s+(?=.*\((?P=pre)\)))?(?P<title>.+?)\s*\((?P<year>(?:19|20)\d{2})\)"
 )
 
+# Edition tags left at the end of a title ('Aliens DC (1986)', 'Wall Street REMASTERED (1987)').
+EDITION_RE = re.compile(
+    r"(\s+(dc|unrated|uncut|remastered|extended|theatrical|imax|criterion|director'?s cut|directors cut))+$",
+    re.IGNORECASE,
+)
+AKA_RE = re.compile(r"\s+a\.?k\.?a\.?\s+", re.IGNORECASE)
+
 
 def _clean(text: str) -> str:
     text = re.sub(r"[._]+", " ", text)
@@ -46,6 +53,14 @@ def parse_name(name: str) -> tuple[str, int | None]:
 
 
 def guess_title_year(path: str) -> tuple[str, int | None]:
+    """Best guess at (title, year) for a file path, without edition tags or an 'aka' alternative."""
+    title, year = _guess(path)
+    # 'Dalkomhan insaeng aka A Bittersweet Life': either name finds the film, so keep the first.
+    title = EDITION_RE.sub("", AKA_RE.split(title)[0]).strip() or title
+    return title, year
+
+
+def _guess(path: str) -> tuple[str, int | None]:
     """Best guess at (title, year) for a file path.
 
     A tidy parent folder like 'Alien (1979)' wins; otherwise guessit is used if installed,

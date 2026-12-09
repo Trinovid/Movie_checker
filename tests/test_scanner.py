@@ -67,6 +67,7 @@ def test_probe_never_raises_on_garbage(tmp_path):
     info = probe(str(bad))
     assert info.size_bytes == len(b"not a video at all")
     assert info.resolution == "Unknown"
+    assert info.error   # counted as an error, not silently "Unknown"
 
 
 def make_video(path, width=1920, height=800, channels=6):
