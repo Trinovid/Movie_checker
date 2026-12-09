@@ -1,18 +1,132 @@
-# **Movie_Checker**
+# Movie Checker
 
-A Python script that scans video files in a specified directory, extracts detailed metadata, and generates an Excel document for easy analysis. This tool helps you filter and manage video files by criteria such as bitrate, resolution, and audio quality.
+Movie Checker scans your movie folders and reads each file's technical details: resolution, HDR, codecs, bitrate and every audio track. It identifies each film on [TMDB](https://www.themoviedb.org/), then tells you:
 
-## **Features**  
-- **Automatic Metadata Extraction**: Extracts detailed video and audio information from supported formats.  
-- **Excel Output**: Generates an Excel file (`movie_list.xlsx`) with metadata for easy filtering and analysis.  
-- **Support for Multiple Formats**: Handles common video file formats like `.mp4`, `.mkv`, `.avi`, and `.mov`.
+- **what you have**: an Excel workbook and an interactive HTML dashboard of the whole library
+- **what's missing**: every film in a series you've started but don't own (for example "Alien: you have 2 of 5"), plus announced sequels that aren't out yet
+- **what to upgrade**: files that are SD or 720p, have a low bitrate for their resolution, use an old codec or only have stereo sound
+- **what's wrong**: duplicates, unreadable files and files that couldn't be identified
 
-## **Getting Started**
+## Quick start
 
-### **Prerequisites**  
-- Python 3.8 or later  
-- Required Python libraries: `pandas`, `openpyxl`, `xlsxwriter`, `pymediainfo`  
-
-Install dependencies via pip:  
 ```bash
-pip install pandas openpyxl xlsxwriter pymediainfo
+pip install -r requirements.txt
+```
+
+See what the dashboard looks like using built-in sample data (no key or files needed):
+
+```bash
+python -m movie_checker demo
+```
+
+That writes `demo_dashboard.html` and `demo_movie_list.xlsx`. Open the HTML file in any browser.
+
+### Run it on your own library
+
+1. Get a free TMDB API key: create an account, then go to **Settings → API** at https://www.themoviedb.org/settings/api. Either the "API Key" or the "API Read Access Token" works.
+2. Run:
+
+```bash
+export TMDB_API_KEY=your_key_here        # Windows PowerShell: $env:TMDB_API_KEY="your_key_here"
+python -m movie_checker /path/to/Movies
+```
+
+You can pass several folders, e.g. `python -m movie_checker D:\Movies E:\4K`. The old `python Movie_Checker.py` still works: it asks for the folder if you don't give one.
+
+Without a key it still scans and writes the Excel file and dashboard, but it can't identify films or show collections.
+
+## Outputs
+
+| File | What's in it |
+|---|---|
+| `dashboard.html` | A single self-contained page with no server needed. Tabs: **Overview** (headline numbers, resolution/HDR/audio breakdowns, collections closest to complete), **Collections** (each series as a poster row, with owned films in colour, missing ones greyed out and upcoming ones dated), **Missing**, **Library** (searchable and filterable poster grid or sortable table, with a detail panel per film), **Upgrades** and **Unmatched**. Follows your system's light/dark mode. |
+| `movie_list.xlsx` | Sheets: **Movies** (one row per file, numeric columns so sorting and filtering work, plus TMDB and file links), **Collections**, **Missing** (including upcoming), **Upgrades** and **Unmatched**. |
+| `movie_checker.db` | The cache (SQLite). Keep it: it makes later runs fast. |
+
+## How it works
+
+```
+scan  ──▶  identify  ──▶  enrich  ──▶  report
+MediaInfo   title + year   TMDB film +    Excel + HTML
+            from folder/   collection     dashboard
+            file name      details
+                  └──── all cached in movie_checker.db ────┘
+```
+
+1. **Scan.** Walks the folders and reads each video with MediaInfo, using 4 files in parallel (useful on a NAS). Files that haven't changed since the last run are skipped. Deleted files are removed from the cache. Trailers, samples, `Extras`/`Featurettes` folders and files under 100 MB are ignored.
+2. **Identify.** Gets the title and year from a tidy folder name such as `Alien (1979)` or, failing that, from the file name, using [guessit](https://github.com/guessit-io/guessit) if it's installed. It then searches TMDB and picks the best match by exact title and year.
+3. **Enrich.** For each film it fetches TMDB details, which say whether the film belongs to a *collection*, then fetches that collection's full list of films. Results are cached: films are refreshed every 60 days and collections weekly, so new sequels show up.
+4. **Report.** Compares each collection with what you own. Films with a future release date count as **upcoming**, not missing, and don't stop a collection from counting as complete.
+
+### Fixing wrong matches
+
+Copy `overrides.example.csv` to `overrides.csv` and add lines like these:
+
+```csv
+match,tmdb_id
+my.weird.rip.of.the.matrix,603
+Home Videos,ignore
+```
+
+`match` is any part of the file or folder name. `tmdb_id` is the number in the film's TMDB URL, or `ignore` to hide the file. Overrides are applied on every run.
+
+## Commands and options
+
+```bash
+python -m movie_checker run FOLDER...   # everything (the default command)
+python -m movie_checker scan FOLDER...  # only refresh the file cache
+python -m movie_checker enrich          # only refresh TMDB data
+python -m movie_checker report          # only rebuild Excel and the dashboard from the cache
+python -m movie_checker demo            # sample dashboard
+```
+
+Useful options:
+
+| Option | Effect |
+|---|---|
+| `--out-dir DIR` | Where to write the outputs |
+| `--db FILE` | Cache location (default `movie_checker.db`) |
+| `--full` | Re-read every file, even unchanged ones |
+| `--refresh` | Re-fetch all TMDB data and retry films that weren't found |
+| `--min-size-mb N` | Ignore files smaller than N MB (default 100) |
+| `--workers N` | Number of files read in parallel (default 4) |
+| `--language xx-XX` | TMDB language for titles (default `en-US`) |
+| `--overrides FILE` | Overrides CSV (default `overrides.csv`) |
+| `--no-excel` / `--no-dashboard` | Skip that output |
+
+## What's in each column
+
+- **Resolution** is classified by *width*, so a letterboxed 3840×1600 film counts as 2160p, not "1600p".
+- **HDR** can be `DV + HDR10`, `HDR10+`, `HDR10`, `HLG` or `SDR`. Dolby Vision is detected from MediaInfo's HDR format field.
+- **Audio** shows the best track in the file (TrueHD Atmos beats a stereo commentary track). All tracks are listed in *All Audio Tracks*.
+- **Video kbps** comes from the video stream where available. *Overall kbps* is the whole file and is calculated from size ÷ duration if MediaInfo doesn't report it.
+- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. You can change them in `movie_checker/report.py`.
+
+## Development
+
+```bash
+pip install -r requirements.txt
+python -m pytest
+```
+
+The tests use `ffmpeg`, if it's installed, to generate small real video files, and use a fake TMDB client, so they need no network access.
+
+```
+movie_checker/
+  scanner.py      find files + MediaInfo extraction
+  naming.py       title/year parsing
+  tmdb.py         TMDB API client + best-match scoring
+  db.py           SQLite cache
+  pipeline.py     scan / enrich stages, overrides
+  report.py       builds the data behind both outputs
+  excel.py        Excel writer
+  dashboard.py    HTML dashboard (template in dashboard_template.html)
+  demo.py         built-in sample library
+  cli.py          command line
+```
+
+## Notes and limits
+
+- TMDB collections follow strict series lines, not whole shared universes. For example, the MCU is split into "Iron Man Collection", "The Avengers Collection" and so on.
+- Posters load from TMDB's image server, so the dashboard needs internet access to show them. Without it, you see coloured title cards instead.
+- This product uses the TMDB API but is not endorsed or certified by TMDB.

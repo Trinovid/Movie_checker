@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+movie_checker.db
+movie_list.xlsx
+dashboard.html
+output/
+.env

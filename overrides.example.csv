@@ -1,0 +1,7 @@
+match,tmdb_id
+# Copy this file to overrides.csv and add a line for any file that was matched wrongly or not at all.
+# match:   any part of the file or folder name (case-insensitive)
+# tmdb_id: the number in the film's themoviedb.org URL, or "ignore" to hide the file
+# Examples:
+my.weird.rip.of.the.matrix,603
+Home Videos,ignore
