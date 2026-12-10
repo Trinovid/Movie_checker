@@ -51,11 +51,30 @@ Everyone who uses this repo needs their own TMDB key. No key is included in the 
 - `tests/test_secrets.py` fails if anything that looks like a TMDB key is committed, or if `.env` stops being ignored.
 - If a key does get pushed by mistake, regenerate it on the TMDB API settings page. Deleting the commit isn't enough, because the old key stays in git history.
 
+## Plex (optional, recommended if you use Plex)
+
+If your films are in Plex, Movie Checker can use it in two ways:
+
+- **Better matching.** Plex has already identified every film, so each file Plex knows gets Plex's TMDB id (or its IMDb id, converted to TMDB) instead of a guess from the file name. Wrongly matched films that showed up as "missing" usually go away. A line in `overrides.csv` still beats Plex.
+- **Play in Plex.** A ▶ button on posters (on hover), in the film details panel and in the Library and Upgrades tables opens the film in Plex, one click from playing. It's handy for checking a file the Upgrades tab flags.
+
+Add two lines to your `.env`:
+
+```
+PLEX_URL=http://localhost:32400
+PLEX_TOKEN=<your Plex token>
+```
+
+- `PLEX_URL` is your Plex server's address. Use `localhost` if Plex runs on the same PC, otherwise its IP address, e.g. `http://192.168.1.20:32400`.
+- To find your token: sign in to Plex Web, open any film, choose **⋯ → Get Info → View XML**, and copy the value after `X-Plex-Token=` in the address bar. Treat it like a password: it goes only in `.env`, which git ignores.
+
+Files are paired with Plex by file name (and size), so this works even if Plex sees the drive under a different path. If Plex can't be reached, the run carries on using the last Plex snapshot. Play links open `app.plex.tv` by default. To use your server's own web app instead, add `PLEX_LINK_BASE=http://localhost:32400/web/index.html` to `.env`. Use `--no-plex` to skip Plex for one run. By default every Plex film library is read; to use only some, list their names, e.g. `PLEX_LIBRARIES=Films`.
+
 ## Outputs
 
 | File | What's in it |
 |---|---|
-| `dashboard.html` | A single self-contained page with no server needed. Tabs: **Overview** (headline numbers, resolution/HDR/audio breakdowns, collections closest to complete), **Collections** (each series as a poster row, with owned films in colour, missing ones greyed out and upcoming ones dated), **Missing**, **Library** (searchable and filterable poster grid or sortable table, with a detail panel per film), **Upgrades** and **Unmatched**. Follows your system's light/dark mode. |
+| `dashboard.html` | A single self-contained page with no server needed. It fills the whole window and fits more posters on bigger screens; the **S / M / L / XL** buttons change poster size (remembered between visits). Tabs: **Overview** (headline numbers, resolution/HDR/audio breakdowns, collections closest to complete), **Collections** (each series as a poster row, with owned films in colour, missing ones greyed out and upcoming ones dated), **Missing**, **Library** (searchable and filterable poster grid or sortable table, with a detail panel per film), **Upgrades** and **Unmatched**. Follows your system's light/dark mode. |
 | `movie_list.xlsx` | Sheets: **Movies** (one row per file, numeric columns so sorting and filtering work, plus TMDB and file links), **Collections**, **Missing** (including upcoming), **Upgrades** and **Unmatched**. |
 | `movie_checker.db` | The cache (SQLite). Keep it: it makes later runs fast. |
 
@@ -116,7 +135,7 @@ Useful options:
 - **HDR** can be `DV + HDR10`, `HDR10+`, `HDR10`, `HLG` or `SDR`. Dolby Vision is detected from MediaInfo's HDR format field.
 - **Audio** shows the best track in the file (TrueHD Atmos beats a stereo commentary track). All tracks are listed in *All Audio Tracks*.
 - **Video kbps** comes from the video stream where available. *Overall kbps* is the whole file and is calculated from size ÷ duration if MediaInfo doesn't report it.
-- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. You can change them in `movie_checker/report.py`.
+- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. On the dashboard's **Upgrades** tab, the **Bitrate threshold** slider scales these from 0% (bitrate ignored) to 200% and updates every tab straight away; your setting is remembered. The Excel file always uses the defaults, which you can change in `movie_checker/report.py`.
 
 ## Development
 

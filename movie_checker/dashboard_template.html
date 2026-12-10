@@ -75,7 +75,15 @@
     -webkit-font-smoothing: antialiased;
   }
   a { color: var(--accent-ink); }
-  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 24px 64px; }
+  /* Full-width, fluid layout: the page uses the whole window and grids fit as many columns as
+     the screen allows. --poster is the poster width: it grows a little with the window and the
+     size control (S/M/L/XL) scales it. */
+  :root { --scale: 1; --poster: calc(clamp(112px, 6vw, 176px) * var(--scale)); --gap: clamp(12px, 0.9vw, 20px); }
+  :root[data-size="s"] { --scale: .78; }
+  :root[data-size="l"] { --scale: 1.3; }
+  :root[data-size="xl"] { --scale: 1.65; }
+  .wrap { margin: 0; padding: 0 clamp(14px, 2.2vw, 56px) 64px; }
+  @media (min-width: 2200px) { body { font-size: 15px; } }
 
   /* ---------- header & tabs ---------- */
   header { padding: 28px 0 0; display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -86,6 +94,8 @@
     padding: 3px 8px; border-radius: 999px; background: var(--warning-soft); color: var(--warning-ink);
     vertical-align: middle; margin-left: 8px;
   }
+  .head-controls { display: inline-flex; gap: 8px; align-items: center; margin-left: 10px; vertical-align: middle; }
+  .head-controls .seg button { padding: 4px 9px; min-height: 0; font-size: 12px; }
   .theme-btn {
     background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);
     border-radius: 8px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; margin-left: 8px;
@@ -108,7 +118,7 @@
 
   /* ---------- cards / tiles ---------- */
   .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
   .kpi { padding: 16px 18px; }
   .kpi .label { color: var(--text-secondary); font-size: 12.5px; }
   .kpi .value { font-size: 30px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -116,7 +126,8 @@
   .kpi.link { cursor: pointer; }
   .kpi.link:hover { border-color: var(--series-1); }
 
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); gap: var(--gap); align-items: start; }
   .panel { padding: 18px 20px; }
   .panel h2 { font-size: 15px; margin: 0 0 2px; }
   .panel .caption { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 14px; }
@@ -142,6 +153,9 @@
     border-radius: 8px; padding: 7px 10px; min-height: 36px;
   }
   .toolbar input[type=search] { min-width: 240px; flex: 0 1 320px; }
+  .toolbar.threshold { font-size: 13px; }
+  .toolbar.threshold input[type=range] { flex: 0 1 260px; accent-color: var(--accent-ink); }
+  .toolbar.threshold span { color: var(--text-secondary); }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
   .seg button { font: inherit; border: 0; background: none; color: var(--text-secondary); padding: 7px 12px; cursor: pointer; min-height: 34px; }
   .seg button + button { border-left: 1px solid var(--border); }
@@ -160,6 +174,8 @@
     text-shadow: 0 1px 2px rgba(0,0,0,.35);
   }
   .poster .ph small { font-weight: 500; opacity: .85; font-size: 11.5px; margin-top: 2px; }
+  .poster .ph .pt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  :root[data-size="s"] .poster .ph { font-size: 11.5px; padding: 8px; }
   .poster .tag {
     position: absolute; top: 6px; left: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em;
     padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.72); color: #fff; text-transform: uppercase;
@@ -171,7 +187,7 @@
   .poster.upcoming img, .poster.upcoming .ph { filter: grayscale(.6); opacity: .6; }
 
   /* ---------- library grid ---------- */
-  .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
+  .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--poster), 1fr)); gap: calc(var(--gap) + 6px) var(--gap); }
   .film {
     display: block; align-self: start; width: 100%; cursor: pointer; background: none; border: 0; padding: 0;
     text-align: left; font: inherit; color: inherit; text-decoration: none;
@@ -189,14 +205,45 @@
   .chip.warn { color: var(--warning-ink); background: var(--warning-soft); border-color: transparent; }
 
   /* ---------- collections ---------- */
-  .coll { padding: 18px 20px; margin-bottom: 14px; }
+  /* Collections sit side by side, each card as wide as its posters need, so small series share a
+     row and big ones (30+ films) take the full width. */
+  .coll-list { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: flex-start; }
+  .coll {
+    padding: 16px 18px; flex: 1 1 auto; min-width: 0;
+    width: min(100%, max(340px, calc(var(--n) * (var(--poster) + var(--gap)) - var(--gap) + 38px)));
+  }
+  .coll-head .warnings { color: var(--warning-ink); font-size: 12.5px; }
   .coll-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
   .coll-head h3 { margin: 0; font-size: 16px; }
   .coll-head .status { font-size: 12.5px; color: var(--text-secondary); }
   .coll-head .status b { color: var(--text-primary); }
   .coll-head .done { color: var(--good-ink); font-weight: 600; font-size: 12.5px; }
   .coll .meter { max-width: 260px; margin: 6px 0 14px; }
-  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, var(--poster)); gap: calc(var(--gap) + 2px) var(--gap); }
+  .poster .tag.second { top: 29px; }   /* a second badge stacks under the first, so small posters stay readable */
+  .poster .tag.warn { background: var(--warning); color: #3a2a00; }
+  .poster .tag.check { background: var(--warning); color: #3a2a00; }
+  .hint { font-size: 12px; color: var(--warning-ink); margin-top: 4px; line-height: 1.35; }
+  .hint b { font-weight: 650; }
+  .play {
+    position: absolute; right: 6px; bottom: 6px; width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; background: #e5a00d; color: #1f1f1f; text-decoration: none;
+    font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.4); opacity: 0; transition: opacity .12s, transform .12s;
+  }
+  .film:hover .play, .film:focus-within .play, .play:focus-visible { opacity: 1; }
+  .play:hover { transform: scale(1.08); }
+  @media (hover: none) { .play { opacity: 1; } }
+  .btn-play {
+    display: inline-flex; align-items: center; gap: 6px; background: #e5a00d; color: #1f1f1f; font-weight: 650;
+    padding: 8px 14px; border-radius: 8px; text-decoration: none; margin: 6px 10px 0 0;
+  }
+  .btn-play:hover { filter: brightness(1.06); }
+  a.play-cell { text-decoration: none; font-weight: 650; color: #b37a00; white-space: nowrap; }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; background: var(--text-primary);
+    color: var(--surface-1); padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
   .strip .film .t { font-size: 12.5px; }
 
   /* ---------- tables ---------- */
@@ -212,7 +259,7 @@
   td.path { color: var(--text-secondary); font-size: 12px; word-break: break-all; min-width: 240px; }
   .row-link { cursor: pointer; }
 
-  .missing-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
+  .missing-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--poster), 1fr)); gap: calc(var(--gap) + 6px) var(--gap); }
   h2.section { font-size: 17px; margin: 8px 0 4px; }
   p.section-sub { color: var(--text-secondary); margin: 0 0 16px; font-size: 13px; }
   .empty { color: var(--text-secondary); padding: 32px; text-align: center; }
@@ -249,7 +296,7 @@
   @media (max-width: 640px) {
     .wrap { padding: 0 14px 48px; }
     header .meta { text-align: left; margin-left: 0; }
-    .lib-grid, .missing-list { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    :root { --poster: calc(104px * var(--scale)); }
     .drawer .top { grid-template-columns: 96px 1fr; }
     .toolbar input[type=search] { min-width: 0; flex: 1 1 100%; }
   }
@@ -264,7 +311,14 @@
     <div>
       <h1>Movie Library <span id="demoBadge" class="badge-demo" hidden>Demo data</span></h1>
     </div>
-    <div class="meta"><span id="generated"></span><button class="theme-btn" id="themeBtn" type="button">Theme</button></div>
+    <div class="meta"><span id="generated"></span>
+      <span class="head-controls">
+        <span class="seg" id="sizeCtl" role="group" aria-label="Poster size">
+          <button data-v="s" aria-pressed="false" title="Small posters: fit the most on screen">S</button>
+          <button data-v="m" aria-pressed="true" title="Medium posters">M</button>
+          <button data-v="l" aria-pressed="false" title="Large posters">L</button>
+          <button data-v="xl" aria-pressed="false" title="Extra-large posters">XL</button></span>
+        <button class="theme-btn" id="themeBtn" type="button">Theme</button></span></div>
   </header>
 
   <nav class="tabs" role="tablist" id="tabs"></nav>
@@ -282,6 +336,7 @@
   </footer>
 </div>
 <div id="tip" role="tooltip"></div>
+<div id="toast" role="status"></div>
 <div id="drawerRoot"></div>
 
 <script id="report" type="application/json">__REPORT_JSON__</script>
@@ -305,16 +360,18 @@
   function placeholder(title, year) {
     const h = hashHue(title);
     const bg = `linear-gradient(160deg, hsl(${h} 45% 42%), hsl(${(h + 40) % 360} 50% 22%))`;
-    return `<div class="ph" style="background:${bg}">${esc(title)}${year ? `<small>${esc(year)}</small>` : ""}</div>`;
+    return `<div class="ph" style="background:${bg}"><span class="pt">${esc(title)}</span>${year ? `<small>${esc(year)}</small>` : ""}</div>`;
   }
-  function poster(item, cls = "", tag = "") {
+  function poster(item, cls = "", tag = "", playUrl = null) {
     const ph = placeholder(item.title, item.year);
     const img = item.poster
       ? `<img loading="lazy" alt="" src="${esc(item.poster)}" onerror="this.remove()">`
       : "";
     // Placeholder sits underneath; a loaded poster covers it.
-    return `<div class="poster ${cls}">${ph}${img}${tag}</div>`;
+    return `<div class="poster ${cls}">${ph}${img}${tag}${playUrl ? playBtn(playUrl, item.title) : ""}</div>`;
   }
+  const playBtn = (url, title) =>
+    `<a class="play" href="${esc(url)}" target="_blank" rel="noopener" data-plex aria-label="Play ${esc(title)} in Plex" title="Play in Plex">▶</a>`;
   function chips(m) {
     const out = [];
     if (m.resolution === "2160p") out.push(`<span class="chip hi">4K</span>`);
@@ -349,12 +406,57 @@
     setTheme(dark ? "light" : "dark");
   });
 
+  // poster size (remembered between visits)
+  const sizeCtl = $("#sizeCtl");
+  function setSize(v) {
+    if (v === "m") delete document.documentElement.dataset.size; else document.documentElement.dataset.size = v;
+    sizeCtl.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+    try { localStorage.setItem("mc-size", v); } catch (e) { /* storage blocked: fine */ }
+  }
+  sizeCtl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setSize(b.dataset.v); });
+  try { const saved = localStorage.getItem("mc-size"); if (saved) setSize(saved); } catch (e) { /* ignore */ }
+
+  const toast = msg => {
+    const t = $("#toast"); t.textContent = msg; t.style.opacity = 1;
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.style.opacity = 0; }, 3500);
+  };
+  // In the demo the Plex links point at a made-up server, so explain instead of opening them.
+  document.addEventListener("click", e => {
+    if (R.demo && e.target.closest("[data-plex]")) {
+      e.preventDefault();
+      toast("Demo: in your real dashboard this opens the film in Plex, one click from playing.");
+    }
+  }, true);
+
   // ---------------------------------------------------------------- header + tabs
   $("#generated").textContent = `Updated ${R.generated_at}`;
   if (R.demo) $("#demoBadge").hidden = false;
 
+  const byPath = new Map(R.library.map(m => [m.path, m]));
   const unmatched = R.library.filter(m => !m.matched);
-  const upgrades = R.library.filter(m => m.upgrade_reasons.length);
+  // Upgrade threshold: the slider scales every file's bitrate floor (100% = the defaults in report.py,
+  // 0% = bitrate ignored). Other reasons (SD, old codec, stereo, unreadable) are kept as they are.
+  let threshold = 100;
+  try { const t = localStorage.getItem("mc-threshold"); if (t !== null && +t >= 0 && +t <= 200) threshold = +t; } catch (e) { /* ignore */ }
+  const fixedReasons = new Map(R.library.map(m => [m, m.upgrade_reasons.filter(r => !r.startsWith("Low bitrate"))]));
+  let upgrades = [];
+  function applyThreshold() {
+    for (const m of R.library) {
+      const reasons = fixedReasons.get(m).slice();
+      const rate = m.video_bitrate_kbps || m.overall_bitrate_kbps;
+      const floor = Math.round((m.bitrate_floor || 0) * threshold / 100);
+      if (floor && rate && rate < floor)
+        reasons.splice(reasons[0] && reasons[0].startsWith("Only") ? 1 : 0, 0, `Low bitrate for ${m.resolution} (${fmt(rate)} kbps < ${fmt(floor)})`);
+      m.upgrade_reasons = reasons;
+    }
+    for (const c of R.collections) {
+      for (const p of c.parts) if (p.status === "owned") p.needs_upgrade = !!(byPath.get(p.path) || { upgrade_reasons: [] }).upgrade_reasons.length;
+      c.needs_upgrade = c.parts.filter(p => p.needs_upgrade).length;
+    }
+    upgrades = R.library.filter(m => m.upgrade_reasons.length);
+    S.upgrades = upgrades.length;
+  }
+  applyThreshold();
   const TABS = [
     ["overview", "Overview", null],
     ["collections", "Collections", R.collections.length],
@@ -396,7 +498,8 @@
   }
   function renderOverview() {
     const nearly = R.collections.filter(c => !c.complete).slice().sort((a, b) =>
-      (b.owned / b.released) - (a.owned / a.released) || (a.released - a.owned) - (b.released - b.owned)).slice(0, 6);
+      (b.owned / b.released) - (a.owned / a.released) || (a.released - a.owned) - (b.released - b.owned)).slice(0, 10);
+    const checks = R.missing.filter(p => p.maybe_owned && p.maybe_owned.length);
     const kpi = (label, value, sub, go) =>
       `<div class="card kpi${go ? " link" : ""}"${go ? ` data-goto="${go}" role="button" tabindex="0"` : ""}>
         <div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
@@ -416,7 +519,10 @@
           ${hbar(topN(R.breakdowns.hdr, 6), S.files)}</div>
         <div class="card panel"><h2>Files by best audio track</h2><p class="caption">Highest-quality track in each file</p>
           ${hbar(topN(R.breakdowns.audio, 7), S.files)}</div>
+        <div class="card panel"><h2>Files by video codec</h2><p class="caption">H.265 and AV1 need about half the bitrate of H.264</p>
+          ${hbar(topN(R.breakdowns.video_codec, 6), S.files)}</div>
       </div>
+      <div class="grid-2">
       <div class="card panel">
         <h2>Closest to complete</h2><p class="caption">Collections you have started, ranked by share owned (released films only)</p>
         ${nearly.length ? `<div class="table-wrap"><table><thead><tr><th>Collection</th><th class="num">Owned</th><th style="width:40%">Progress</th><th>Still to get</th></tr></thead><tbody>
@@ -424,18 +530,36 @@
             <td><div class="meter" data-tip="${c.owned} of ${c.released} owned"><span style="width:${100 * c.owned / c.released}%"></span></div></td>
             <td>${c.parts.filter(p => p.status === "missing").map(p => esc(p.title)).join(", ")}</td></tr>`).join("")}
         </tbody></table></div>` : `<div class="empty">Every collection you have started is complete.</div>`}
+      </div>
+      <div class="card panel">
+        <h2>Shown as missing, but maybe already in your library</h2>
+        <p class="caption">A file's name looks like the missing film. It's usually a wrong match or an unmatched file: open the file to check, then fix it in overrides.csv${S.plex ? "" : ", or connect Plex to borrow its matches"}</p>
+        ${checks.length ? `<div class="table-wrap"><table><thead><tr><th>Missing film</th><th>Collection</th><th>Your file</th><th>Matched as</th></tr></thead><tbody>
+          ${checks.map(p => p.maybe_owned.map(h => `<tr class="row-link" data-path="${esc(h.path)}"><td>${esc(p.title)} (${esc(p.year || "TBA")})</td>
+            <td>${esc(p.collection)}</td><td class="path">${esc(h.file_name)}</td><td>${esc(h.matched_as || "not matched")}</td></tr>`).join("")).join("")}
+        </tbody></table></div>` : `<div class="empty">No missing film looks like a file you already have.</div>`}
+      </div>
       </div>`;
   }
 
   // ---------------------------------------------------------------- collections
   const collState = { q: "", filter: "incomplete" };
   function partCard(p) {
-    const tag = p.status === "owned" ? `<span class="tag owned">✓ Owned</span>`
-      : p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date || "TBA")}</span>`
-      : `<span class="tag">Missing</span>`;
-    return `<a class="film" href="${TMDB(p.tmdb_id)}" target="_blank" rel="noopener" title="${esc(p.title)} — ${p.status}">
-      ${poster(p, p.status, tag)}<div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "TBA")}</div></a>`;
+    if (p.status === "owned") {
+      // Owned: show the file's quality, open its details on click, and offer Play in Plex.
+      const file = byPath.get(p.path) || {};
+      const tags = `<span class="tag owned">✓ Owned</span>` +
+        (p.needs_upgrade ? `<span class="tag warn second" title="${esc((file.upgrade_reasons || []).join("; "))}">⚠ Upgrade</span>` : "");
+      return `<div class="film" data-path="${esc(p.path)}" role="button" tabindex="0" title="${esc(p.title)}: click for file details">
+        ${poster(p, "owned", tags, p.plex_url)}<div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "")}</div>${chips(file)}</div>`;
+    }
+    const check = p.maybe_owned && p.maybe_owned.length;
+    const tag = p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date || "TBA")}</span>`
+      : `<span class="tag">Missing</span>` + (check ? `<span class="tag check second">? Check</span>` : "");
+    return `<a class="film" href="${TMDB(p.tmdb_id)}" target="_blank" rel="noopener" title="${esc(p.title)}: ${p.status}, open on TMDB">
+      ${poster(p, p.status, tag)}<div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "TBA")}</div>${check ? hint(p) : ""}</a>`;
   }
+  const hint = p => `<div class="hint"><b>Possibly owned:</b> ${esc(p.maybe_owned[0].file_name)}${p.maybe_owned[0].matched_as ? ` (matched as ${esc(p.maybe_owned[0].matched_as)})` : ""}</div>`;
   function renderCollections() {
     const el = $("#tab-collections");
     if (!el.dataset.ready) {
@@ -444,6 +568,8 @@
           <div class="seg" id="collFilter">
             <button data-v="incomplete" aria-pressed="true">Incomplete</button>
             <button data-v="complete" aria-pressed="false">Complete</button>
+            <button data-v="upgrade" aria-pressed="false">Needs upgrade</button>
+            <button data-v="check" aria-pressed="false">Check matches</button>
             <button data-v="all" aria-pressed="false">All</button></div>
           <span class="spacer"></span><span class="result-count" id="collCount"></span></div>
         <div id="collList"></div>`;
@@ -456,28 +582,39 @@
         renderCollections();
       });
     }
-    const list = R.collections.filter(c =>
-      (collState.filter === "all" || (collState.filter === "complete") === c.complete) &&
+    const keep = c => ({
+      all: true, complete: c.complete, incomplete: !c.complete, upgrade: c.needs_upgrade > 0,
+      check: c.parts.some(p => p.maybe_owned && p.maybe_owned.length),
+    })[collState.filter];
+    const list = R.collections.filter(c => keep(c) &&
       (!collState.q || c.name.toLowerCase().includes(collState.q) || c.parts.some(p => (p.title || "").toLowerCase().includes(collState.q))));
     $("#collCount").textContent = `${list.length} collection${list.length === 1 ? "" : "s"}`;
-    $("#collList").innerHTML = list.length ? list.map(c => `
-      <div class="card coll">
+    $("#collList").innerHTML = list.length ? `<div class="coll-list">${list.map(c => `
+      <div class="card coll" style="--n:${c.parts.length}">
         <div class="coll-head"><h3>${esc(c.name)}</h3>
           <span class="status"><b>${c.owned}</b> of ${c.released} owned${c.upcoming ? ` · ${c.upcoming} upcoming` : ""}</span>
-          ${c.complete ? `<span class="done">✓ Complete</span>` : ""}</div>
+          ${c.complete ? `<span class="done">✓ Complete</span>` : ""}
+          ${c.needs_upgrade ? `<span class="warnings">⚠ ${c.needs_upgrade} to upgrade</span>` : ""}</div>
         <div class="meter${c.complete ? " done" : ""}" data-tip="${c.owned} of ${c.released} released films owned"><span style="width:${c.released ? 100 * c.owned / c.released : 0}%"></span></div>
         <div class="strip">${c.parts.map(partCard).join("")}</div>
-      </div>`).join("") : `<div class="empty card">No collections match.</div>`;
+      </div>`).join("")}</div>` : `<div class="empty card">No collections match.</div>`;
   }
 
   // ---------------------------------------------------------------- missing
   function renderMissing() {
-    const card = p => `<a class="film" href="${TMDB(p.tmdb_id)}" target="_blank" rel="noopener">
-      ${poster(p, "", p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date || "TBA")}</span>` : "")}
-      <div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "TBA")} · ${esc(p.collection)}</div></a>`;
+    const card = p => {
+      const check = p.maybe_owned && p.maybe_owned.length;
+      const tag = p.status === "upcoming" ? `<span class="tag upcoming">${esc(p.release_date || "TBA")}</span>`
+        : check ? `<span class="tag check">? Check</span>` : "";
+      return `<a class="film" href="${TMDB(p.tmdb_id)}" target="_blank" rel="noopener">
+        ${poster(p, "", tag)}
+        <div class="t">${esc(p.title)}</div><div class="y">${esc(p.year || "TBA")} · ${esc(p.collection)}</div>${check ? hint(p) : ""}</a>`;
+    };
+    const nCheck = R.missing.filter(p => p.maybe_owned && p.maybe_owned.length).length;
     $("#tab-missing").innerHTML = `
       <h2 class="section">Missing from your collections</h2>
       <p class="section-sub">${R.missing.length} released film${R.missing.length === 1 ? "" : "s"} in series you have started but don't own, oldest first. Click a poster to open it on TMDB.</p>
+      ${nCheck ? `<div class="callout"><b>${nCheck}</b> of these look like files you already have (marked <b>? Check</b>). That's usually a file matched to the wrong film or not matched at all. The Overview tab lists them with the file names; fix them in <code>overrides.csv</code>${S.plex ? "" : ", or set up Plex so its matches are used"}.</div>` : ""}
       ${R.missing.length ? `<div class="missing-list">${R.missing.map(card).join("")}</div>` : `<div class="empty card">Nothing missing. Every collection you've started is complete.</div>`}
       ${R.upcoming.length ? `<h2 class="section" style="margin-top:32px">Upcoming</h2>
         <p class="section-sub">Announced entries in your collections that haven't been released yet.</p>
@@ -541,13 +678,13 @@
     if (!rows.length) { body.innerHTML = `<div class="empty card">No films match these filters.</div>`; return; }
     if (lib.view === "grid") {
       body.innerHTML = `<div class="lib-grid">${rows.map(m => `
-        <button class="film" data-path="${esc(m.path)}">${poster(m)}
-          <div class="t">${esc(m.title)}</div><div class="y">${esc(m.year || "")}${m.collection ? " · " + esc(m.collection) : ""}</div>${chips(m)}</button>`).join("")}</div>`;
+        <div class="film" data-path="${esc(m.path)}" role="button" tabindex="0">${poster(m, "", "", m.plex_url)}
+          <div class="t">${esc(m.title)}</div><div class="y">${esc(m.year || "")}${m.collection ? " · " + esc(m.collection) : ""}</div>${chips(m)}</div>`).join("")}</div>`;
     } else {
       body.innerHTML = `<div class="card table-wrap"><table><thead><tr>${COLS.map(([k, l, c]) =>
-          `<th class="sortable ${c || ""}" data-k="${k}">${l}${lib.sort === k ? `<span class="arrow">${lib.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("")}</tr></thead>
+          `<th class="sortable ${c || ""}" data-k="${k}">${l}${lib.sort === k ? `<span class="arrow">${lib.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("")}${S.plex ? "<th>Plex</th>" : ""}</tr></thead>
         <tbody>${rows.map(m => `<tr class="row-link" data-path="${esc(m.path)}">${COLS.map(([k, , c]) =>
-          `<td class="${c || ""}">${esc(k === "video_bitrate_kbps" ? fmt(m[k]) : m[k] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+          `<td class="${c || ""}">${esc(k === "video_bitrate_kbps" ? fmt(m[k]) : m[k] ?? "")}</td>`).join("")}${S.plex ? `<td>${playCell(m)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
       body.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
         const k = th.dataset.k;
         lib.dir = lib.sort === k ? -lib.dir : (k === "title" || k === "collection" ? 1 : -1);
@@ -556,15 +693,37 @@
     }
   }
 
+  const playCell = m => m.plex_url ? `<a class="play-cell" href="${esc(m.plex_url)}" target="_blank" rel="noopener" data-plex>▶ Play</a>` : "";
+
   // ---------------------------------------------------------------- upgrades + unmatched
-  function renderUpgrades() {
+  function thresholdLabel() {
+    const at = kbps => fmt(Math.round(kbps * threshold / 100));
+    return threshold === 0 ? "Off: bitrate is ignored"
+      : `${threshold}% of default: 1080p H.264 below ${at(6000)} kbps, 1080p HEVC below ${at(3000)}, 4K HEVC below ${at(7500)}`;
+  }
+  function renderUpgradeControls() {
     $("#tab-upgrades").innerHTML = `
       <h2 class="section">Upgrade candidates</h2>
-      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file, or a file that can't be read.</p>
-      ${upgrades.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th></tr></thead><tbody>
+      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file, or a file that can't be read.${S.plex ? " Use ▶ Play to check a file in Plex before replacing it." : ""}</p>
+      <div class="toolbar threshold"><label for="threshold">Bitrate threshold</label>
+        <input type="range" id="threshold" min="0" max="200" step="5" value="${threshold}" aria-describedby="thresholdText">
+        <span id="thresholdText" aria-live="polite">${esc(thresholdLabel())}</span></div>
+      <div id="upgradeList"></div>`;
+    $("#threshold").addEventListener("input", e => {
+      threshold = +e.target.value;
+      $("#thresholdText").textContent = thresholdLabel();
+      try { localStorage.setItem("mc-threshold", threshold); } catch (err) { /* storage blocked: fine */ }
+      applyThreshold();
+      tabsEl.querySelector('[data-tab="upgrades"] .count').textContent = upgrades.length;
+      renderOverview(); renderCollections(); renderLibrary(); renderUpgrades();
+    });
+  }
+  function renderUpgrades() {
+    $("#upgradeList").innerHTML = `
+      ${upgrades.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th>${S.plex ? "<th>Plex</th>" : ""}</tr></thead><tbody>
         ${upgrades.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${esc(m.resolution)}</td>
           <td>${esc(m.video_codec || "")}</td><td class="num">${fmt(m.video_bitrate_kbps || m.overall_bitrate_kbps)}</td>
-          <td>${esc([m.audio_codec, m.audio_channels].filter(Boolean).join(" "))}</td><td>${esc(m.upgrade_reasons.join("; "))}</td></tr>`).join("")}
+          <td>${esc([m.audio_codec, m.audio_channels].filter(Boolean).join(" "))}</td><td>${esc(m.upgrade_reasons.join("; "))}</td>${S.plex ? `<td>${playCell(m)}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="empty card">No upgrade candidates. Everything meets the quality thresholds.</div>`}`;
   }
   function renderUnmatched() {
@@ -578,7 +737,6 @@
   }
 
   // ---------------------------------------------------------------- detail drawer
-  const byPath = new Map(R.library.map(m => [m.path, m]));
   function openDrawer(m) {
     const row = (k, v) => v == null || v === "" || (Array.isArray(v) && !v.length) ? "" : `<dt>${k}</dt><dd>${Array.isArray(v) ? v.map(esc).join("<br>") : esc(v)}</dd>`;
     $("#drawerRoot").innerHTML = `<div class="scrim" data-close></div>
@@ -589,6 +747,7 @@
           <div class="y" style="color:var(--text-secondary)">${[m.year, m.runtime && m.runtime + " min", m.rating && "★ " + Number(m.rating).toFixed(1)].filter(Boolean).map(esc).join(" · ")}</div>
           ${chips(m)}
           <p class="ov">${esc(m.overview || "")}</p>
+          ${m.plex_url ? `<a class="btn-play" href="${esc(m.plex_url)}" target="_blank" rel="noopener" data-plex>▶ Play in Plex</a>` : ""}
           ${m.tmdb_id ? `<a href="${TMDB(m.tmdb_id)}" target="_blank" rel="noopener">Open on TMDB ↗</a>` : ""}
         </div></div>
         ${m.upgrade_reasons.length ? `<div class="reasons"><b>Upgrade candidate</b><ul>${m.upgrade_reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
@@ -614,15 +773,19 @@
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-close]")) { $("#drawerRoot").innerHTML = ""; return; }
+    if (e.target.closest("a")) return;
     const t = e.target.closest("[data-path]");
     if (t && byPath.has(t.dataset.path)) openDrawer(byPath.get(t.dataset.path));
   });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") $("#drawerRoot").innerHTML = "";
     if (e.key === "Enter" && e.target.matches("[data-goto]")) show(e.target.dataset.goto);
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("div[data-path]") && byPath.has(e.target.dataset.path)) {
+      e.preventDefault(); openDrawer(byPath.get(e.target.dataset.path));
+    }
   });
 
-  renderOverview(); renderCollections(); renderMissing(); renderLibrary(); renderUpgrades(); renderUnmatched();
+  renderOverview(); renderCollections(); renderMissing(); renderLibrary(); renderUpgradeControls(); renderUpgrades(); renderUnmatched();
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
   show(location.hash.slice(1) || "overview");
 })();

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS files (
     title_guess          TEXT,
     year_guess           INTEGER,
     tmdb_id              INTEGER,  -- NULL = not matched yet, -1 = ignored via overrides
-    match_source         TEXT,     -- 'search', 'override', 'demo'
+    match_source         TEXT,     -- 'search', 'plex', 'override', 'demo'
     scanned_at           REAL
 );
 
@@ -68,6 +69,22 @@ CREATE TABLE IF NOT EXISTS collections (
     poster_path   TEXT,
     backdrop_path TEXT,
     fetched_at    REAL
+);
+
+CREATE TABLE IF NOT EXISTS plex_parts (
+    basename   TEXT NOT NULL,        -- lower-case file name, used to pair Plex items with scanned files
+    size_bytes INTEGER,
+    rating_key TEXT NOT NULL,        -- Plex's id for the film, used for "Play in Plex" links
+    title      TEXT,
+    year       INTEGER,
+    tmdb_id    INTEGER,
+    imdb_id    TEXT
+);
+CREATE INDEX IF NOT EXISTS plex_parts_basename ON plex_parts (basename);
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
 );
 
 CREATE TABLE IF NOT EXISTS collection_parts (
@@ -192,6 +209,40 @@ def store_collection(conn, c: dict) -> None:
             for p in c.get("parts", [])
         ],
     )
+
+
+def get_meta(conn, key: str) -> str | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def set_meta(conn, key: str, value: str | None) -> None:
+    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+
+
+def store_plex(conn, machine_id: str, rows: list[dict]) -> None:
+    """Replace the Plex snapshot with a fresh one."""
+    conn.execute("DELETE FROM plex_parts")
+    conn.executemany(
+        "INSERT INTO plex_parts (basename, size_bytes, rating_key, title, year, tmdb_id, imdb_id) "
+        "VALUES (:basename, :size_bytes, :rating_key, :title, :year, :tmdb_id, :imdb_id)",
+        rows,
+    )
+    set_meta(conn, "plex_machine_id", machine_id)
+
+
+def plex_part_for(conn, path: str, size: int | None):
+    """The Plex entry for a scanned file: same file name, and the same size when Plex knows it."""
+    name = re.split(r"[\\/]", path)[-1].lower()
+    rows = conn.execute("SELECT * FROM plex_parts WHERE basename = ?", (name,)).fetchall()
+    if not rows:
+        return None
+    same_size = [r for r in rows if r["size_bytes"] and size and r["size_bytes"] == size]
+    if same_size:
+        return same_size[0]
+    if len({r["rating_key"] for r in rows}) == 1:   # only one film in Plex has this file name
+        return rows[0]
+    return None
 
 
 def stale(fetched_at: float | None, max_age_days: float) -> bool:

@@ -96,11 +96,50 @@ def apply_overrides(conn, overrides: list[tuple[str, str]]) -> int:
     return changed
 
 
+# --------------------------------------------------------------------------- plex
+
+def sync_plex(conn, plex) -> dict:
+    """Take a fresh snapshot of the Plex movie libraries."""
+    machine_id = plex.machine_id()
+    rows = plex.movies()
+    db.store_plex(conn, machine_id, rows)
+    conn.commit()
+    return {"plex_files": len(rows), "plex_films": len({r["rating_key"] for r in rows})}
+
+
+def apply_plex_matches(conn, client) -> int:
+    """Use Plex's identification for every scanned file Plex knows (overrides still win)."""
+    if not conn.execute("SELECT 1 FROM plex_parts LIMIT 1").fetchone():
+        return 0
+    changed = 0
+    imdb_cache: dict[str, int | None] = {}
+    rows = conn.execute(
+        "SELECT path, size_bytes, tmdb_id, match_source FROM files WHERE match_source IS NOT 'override'"
+    ).fetchall()
+    for row in rows:
+        part = db.plex_part_for(conn, row["path"], row["size_bytes"])
+        if not part:
+            continue
+        tmdb_id = part["tmdb_id"]
+        if not tmdb_id and part["imdb_id"] and client is not None:
+            if part["imdb_id"] not in imdb_cache:
+                imdb_cache[part["imdb_id"]] = client.find_by_imdb(part["imdb_id"])
+            tmdb_id = imdb_cache[part["imdb_id"]]
+        if tmdb_id and (row["tmdb_id"] != tmdb_id or row["match_source"] != "plex"):
+            if row["tmdb_id"] and row["tmdb_id"] != tmdb_id:
+                log(f"  Plex corrects {os.path.basename(row['path'])}: TMDB {row['tmdb_id']} -> {tmdb_id}")
+            db.set_match(conn, row["path"], tmdb_id, "plex")
+            changed += 1
+    conn.commit()
+    return changed
+
+
 # --------------------------------------------------------------------------- enrich
 
 def enrich(conn, client: TMDBClient, overrides_path: str | None = None, refresh: bool = False) -> dict:
-    stats = {"matched": 0, "unmatched": 0, "movies_fetched": 0, "collections_fetched": 0}
+    stats = {"matched": 0, "unmatched": 0, "movies_fetched": 0, "collections_fetched": 0, "from_plex": 0}
     apply_overrides(conn, load_overrides(overrides_path))
+    stats["from_plex"] = apply_plex_matches(conn, client)
 
     # 1. Match files to TMDB ids.
     pending = conn.execute(
