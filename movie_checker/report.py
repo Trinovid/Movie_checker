@@ -28,14 +28,20 @@ def _loads(text: str | None) -> list:
         return []
 
 
+def bitrate_floor(f: dict) -> int | None:
+    """The default bitrate (kbps) below which this file counts as low; None if not rated."""
+    floor = BITRATE_FLOOR.get(f.get("resolution") or "Unknown")
+    if floor and (f.get("video_codec") or "") in EFFICIENT_CODECS:
+        floor //= 2   # HEVC/AV1 need roughly half the bitrate of H.264 for the same quality
+    return floor
+
+
 def upgrade_reasons(f: dict) -> list[str]:
     reasons = []
     res = f.get("resolution") or "Unknown"
     if res in ("SD", "720p"):
         reasons.append(f"Only {res}")
-    floor = BITRATE_FLOOR.get(res)
-    if floor and (f.get("video_codec") or "") in EFFICIENT_CODECS:
-        floor //= 2   # HEVC/AV1 need roughly half the bitrate of H.264 for the same quality
+    floor = bitrate_floor(f)
     rate = f.get("video_bitrate_kbps") or f.get("overall_bitrate_kbps")
     if floor and rate and rate < floor:
         reasons.append(f"Low bitrate for {res} ({rate:,} kbps < {floor:,})")
@@ -133,6 +139,7 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
             "collection_id": coll["id"] if coll else None,
             "duplicate": bool(f["tmdb_id"]) and copies[f["tmdb_id"]] > 1,
             "upgrade_reasons": reasons,
+            "bitrate_floor": bitrate_floor(f),   # lets the dashboard's threshold slider re-rate the file
             "error": f["error"],
             "match_source": f["match_source"],
             "title_guess": f["title_guess"],

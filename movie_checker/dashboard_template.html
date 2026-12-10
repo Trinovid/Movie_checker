@@ -153,6 +153,9 @@
     border-radius: 8px; padding: 7px 10px; min-height: 36px;
   }
   .toolbar input[type=search] { min-width: 240px; flex: 0 1 320px; }
+  .toolbar.threshold { font-size: 13px; }
+  .toolbar.threshold input[type=range] { flex: 0 1 260px; accent-color: var(--accent-ink); }
+  .toolbar.threshold span { color: var(--text-secondary); }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
   .seg button { font: inherit; border: 0; background: none; color: var(--text-secondary); padding: 7px 12px; cursor: pointer; min-height: 34px; }
   .seg button + button { border-left: 1px solid var(--border); }
@@ -431,7 +434,29 @@
 
   const byPath = new Map(R.library.map(m => [m.path, m]));
   const unmatched = R.library.filter(m => !m.matched);
-  const upgrades = R.library.filter(m => m.upgrade_reasons.length);
+  // Upgrade threshold: the slider scales every file's bitrate floor (100% = the defaults in report.py,
+  // 0% = bitrate ignored). Other reasons (SD, old codec, stereo, unreadable) are kept as they are.
+  let threshold = 100;
+  try { const t = localStorage.getItem("mc-threshold"); if (t !== null && +t >= 0 && +t <= 200) threshold = +t; } catch (e) { /* ignore */ }
+  const fixedReasons = new Map(R.library.map(m => [m, m.upgrade_reasons.filter(r => !r.startsWith("Low bitrate"))]));
+  let upgrades = [];
+  function applyThreshold() {
+    for (const m of R.library) {
+      const reasons = fixedReasons.get(m).slice();
+      const rate = m.video_bitrate_kbps || m.overall_bitrate_kbps;
+      const floor = Math.round((m.bitrate_floor || 0) * threshold / 100);
+      if (floor && rate && rate < floor)
+        reasons.splice(reasons[0] && reasons[0].startsWith("Only") ? 1 : 0, 0, `Low bitrate for ${m.resolution} (${fmt(rate)} kbps < ${fmt(floor)})`);
+      m.upgrade_reasons = reasons;
+    }
+    for (const c of R.collections) {
+      for (const p of c.parts) if (p.status === "owned") p.needs_upgrade = !!(byPath.get(p.path) || { upgrade_reasons: [] }).upgrade_reasons.length;
+      c.needs_upgrade = c.parts.filter(p => p.needs_upgrade).length;
+    }
+    upgrades = R.library.filter(m => m.upgrade_reasons.length);
+    S.upgrades = upgrades.length;
+  }
+  applyThreshold();
   const TABS = [
     ["overview", "Overview", null],
     ["collections", "Collections", R.collections.length],
@@ -671,10 +696,30 @@
   const playCell = m => m.plex_url ? `<a class="play-cell" href="${esc(m.plex_url)}" target="_blank" rel="noopener" data-plex>▶ Play</a>` : "";
 
   // ---------------------------------------------------------------- upgrades + unmatched
-  function renderUpgrades() {
+  function thresholdLabel() {
+    const at = kbps => fmt(Math.round(kbps * threshold / 100));
+    return threshold === 0 ? "Off: bitrate is ignored"
+      : `${threshold}% of default: 1080p H.264 below ${at(6000)} kbps, 1080p HEVC below ${at(3000)}, 4K HEVC below ${at(7500)}`;
+  }
+  function renderUpgradeControls() {
     $("#tab-upgrades").innerHTML = `
       <h2 class="section">Upgrade candidates</h2>
       <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file, or a file that can't be read.${S.plex ? " Use ▶ Play to check a file in Plex before replacing it." : ""}</p>
+      <div class="toolbar threshold"><label for="threshold">Bitrate threshold</label>
+        <input type="range" id="threshold" min="0" max="200" step="5" value="${threshold}" aria-describedby="thresholdText">
+        <span id="thresholdText" aria-live="polite">${esc(thresholdLabel())}</span></div>
+      <div id="upgradeList"></div>`;
+    $("#threshold").addEventListener("input", e => {
+      threshold = +e.target.value;
+      $("#thresholdText").textContent = thresholdLabel();
+      try { localStorage.setItem("mc-threshold", threshold); } catch (err) { /* storage blocked: fine */ }
+      applyThreshold();
+      tabsEl.querySelector('[data-tab="upgrades"] .count').textContent = upgrades.length;
+      renderOverview(); renderCollections(); renderLibrary(); renderUpgrades();
+    });
+  }
+  function renderUpgrades() {
+    $("#upgradeList").innerHTML = `
       ${upgrades.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th>${S.plex ? "<th>Plex</th>" : ""}</tr></thead><tbody>
         ${upgrades.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${esc(m.resolution)}</td>
           <td>${esc(m.video_codec || "")}</td><td class="num">${fmt(m.video_bitrate_kbps || m.overall_bitrate_kbps)}</td>
@@ -740,7 +785,7 @@
     }
   });
 
-  renderOverview(); renderCollections(); renderMissing(); renderLibrary(); renderUpgrades(); renderUnmatched();
+  renderOverview(); renderCollections(); renderMissing(); renderLibrary(); renderUpgradeControls(); renderUpgrades(); renderUnmatched();
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
   show(location.hash.slice(1) || "overview");
 })();

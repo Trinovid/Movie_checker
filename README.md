@@ -135,7 +135,7 @@ Useful options:
 - **HDR** can be `DV + HDR10`, `HDR10+`, `HDR10`, `HLG` or `SDR`. Dolby Vision is detected from MediaInfo's HDR format field.
 - **Audio** shows the best track in the file (TrueHD Atmos beats a stereo commentary track). All tracks are listed in *All Audio Tracks*.
 - **Video kbps** comes from the video stream where available. *Overall kbps* is the whole file and is calculated from size ÷ duration if MediaInfo doesn't report it.
-- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. You can change them in `movie_checker/report.py`.
+- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. On the dashboard's **Upgrades** tab, the **Bitrate threshold** slider scales these from 0% (bitrate ignored) to 200% and updates every tab straight away; your setting is remembered. The Excel file always uses the defaults, which you can change in `movie_checker/report.py`.
 
 ## Development
 

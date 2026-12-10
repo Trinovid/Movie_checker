@@ -9,7 +9,7 @@ from movie_checker import db
 from movie_checker.dashboard import render_dashboard, write_dashboard
 from movie_checker.excel import write_excel
 from movie_checker.pipeline import enrich, scan
-from movie_checker.report import build_report, upgrade_reasons
+from movie_checker.report import bitrate_floor, build_report, upgrade_reasons
 
 from test_scanner import make_video
 
@@ -146,3 +146,10 @@ def test_connect_creates_missing_db_folder(tmp_path):
     path = tmp_path / "new-out" / "test.db"
     db.connect(str(path)).close()
     assert path.exists()
+
+
+def test_bitrate_floor():
+    # The dashboard's threshold slider scales this value, so it must match what upgrade_reasons uses.
+    assert bitrate_floor({"resolution": "1080p", "video_codec": "H.264"}) == 6000
+    assert bitrate_floor({"resolution": "2160p", "video_codec": "H.265"}) == 7500
+    assert bitrate_floor({"resolution": "SD"}) is None
