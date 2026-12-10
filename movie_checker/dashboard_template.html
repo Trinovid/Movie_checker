@@ -156,6 +156,8 @@
   .toolbar.threshold { font-size: 13px; }
   .toolbar.threshold input[type=range] { flex: 0 1 260px; accent-color: var(--accent-ink); }
   .toolbar.threshold span { color: var(--text-secondary); }
+  .toolbar.threshold label.stereo { margin-left: 16px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .toolbar.threshold input[type=checkbox] { accent-color: var(--accent-ink); }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
   .seg button { font: inherit; border: 0; background: none; color: var(--text-secondary); padding: 7px 12px; cursor: pointer; min-height: 34px; }
   .seg button + button { border-left: 1px solid var(--border); }
@@ -435,14 +437,18 @@
   const byPath = new Map(R.library.map(m => [m.path, m]));
   const unmatched = R.library.filter(m => !m.matched);
   // Upgrade threshold: the slider scales every file's bitrate floor (100% = the defaults in report.py,
-  // 0% = bitrate ignored). Other reasons (SD, old codec, stereo, unreadable) are kept as they are.
-  let threshold = 100;
-  try { const t = localStorage.getItem("mc-threshold"); if (t !== null && +t >= 0 && +t <= 200) threshold = +t; } catch (e) { /* ignore */ }
+  // 0% = bitrate ignored). The stereo flag is off by default: on TV speakers stereo is no loss.
+  // Other reasons (SD, old codec, unreadable) are kept as they are.
+  let threshold = 100, flagStereo = false;
+  try {
+    const t = localStorage.getItem("mc-threshold"); if (t !== null && +t >= 0 && +t <= 200) threshold = +t;
+    flagStereo = localStorage.getItem("mc-stereo") === "1";
+  } catch (e) { /* ignore */ }
   const fixedReasons = new Map(R.library.map(m => [m, m.upgrade_reasons.filter(r => !r.startsWith("Low bitrate"))]));
   let upgrades = [];
   function applyThreshold() {
     for (const m of R.library) {
-      const reasons = fixedReasons.get(m).slice();
+      const reasons = fixedReasons.get(m).filter(r => flagStereo || r !== "Stereo audio only");
       const rate = m.video_bitrate_kbps || m.overall_bitrate_kbps;
       const floor = Math.round((m.bitrate_floor || 0) * threshold / 100);
       if (floor && rate && rate < floor)
@@ -704,18 +710,27 @@
   function renderUpgradeControls() {
     $("#tab-upgrades").innerHTML = `
       <h2 class="section">Upgrade candidates</h2>
-      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file, or a file that can't be read.${S.plex ? " Use ▶ Play to check a file in Plex before replacing it." : ""}</p>
+      <p class="section-sub">Files below 1080p, with a low bitrate for their resolution, an old codec, stereo-only audio on an HD file (if ticked below), or a file that can't be read.${S.plex ? " Use ▶ Play to check a file in Plex before replacing it." : ""}</p>
       <div class="toolbar threshold"><label for="threshold">Bitrate threshold</label>
         <input type="range" id="threshold" min="0" max="200" step="5" value="${threshold}" aria-describedby="thresholdText">
-        <span id="thresholdText" aria-live="polite">${esc(thresholdLabel())}</span></div>
+        <span id="thresholdText" aria-live="polite">${esc(thresholdLabel())}</span>
+        <label class="stereo"><input type="checkbox" id="flagStereo"${flagStereo ? " checked" : ""}> Flag stereo-only audio</label></div>
       <div id="upgradeList"></div>`;
+    const rerate = () => {
+      applyThreshold();
+      tabsEl.querySelector('[data-tab="upgrades"] .count').textContent = upgrades.length;
+      renderOverview(); renderCollections(); renderLibrary(); renderUpgrades();
+    };
     $("#threshold").addEventListener("input", e => {
       threshold = +e.target.value;
       $("#thresholdText").textContent = thresholdLabel();
       try { localStorage.setItem("mc-threshold", threshold); } catch (err) { /* storage blocked: fine */ }
-      applyThreshold();
-      tabsEl.querySelector('[data-tab="upgrades"] .count').textContent = upgrades.length;
-      renderOverview(); renderCollections(); renderLibrary(); renderUpgrades();
+      rerate();
+    });
+    $("#flagStereo").addEventListener("change", e => {
+      flagStereo = e.target.checked;
+      try { localStorage.setItem("mc-stereo", flagStereo ? "1" : "0"); } catch (err) { /* storage blocked: fine */ }
+      rerate();
     });
   }
   function renderUpgrades() {
