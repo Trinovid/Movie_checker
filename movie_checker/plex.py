@@ -54,7 +54,16 @@ class PlexClient:
         return self._get("/identity").get("machineIdentifier", "")
 
     def movie_sections(self) -> list[dict]:
-        return [d for d in self._get("/library/sections").get("Directory", []) if d.get("type") == "movie"]
+        """Film libraries, limited to the comma-separated names in PLEX_LIBRARIES when that is set."""
+        sections = [d for d in self._get("/library/sections").get("Directory", []) if d.get("type") == "movie"]
+        wanted = {n.strip().casefold() for n in os.environ.get("PLEX_LIBRARIES", "").split(",") if n.strip()}
+        if not wanted:
+            return sections
+        chosen = [d for d in sections if str(d.get("title", "")).casefold() in wanted]
+        if not chosen:  # a typo must not look like an empty library
+            names = ", ".join(str(d.get("title")) for d in sections)
+            raise PlexError(f"PLEX_LIBRARIES matches no Plex film library. Available: {names}")
+        return chosen
 
     def movies(self) -> list[dict]:
         """Every film in every movie library, flattened to one dict per media file."""

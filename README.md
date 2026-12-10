@@ -68,7 +68,7 @@ PLEX_TOKEN=<your Plex token>
 - `PLEX_URL` is your Plex server's address. Use `localhost` if Plex runs on the same PC, otherwise its IP address, e.g. `http://192.168.1.20:32400`.
 - To find your token: sign in to Plex Web, open any film, choose **⋯ → Get Info → View XML**, and copy the value after `X-Plex-Token=` in the address bar. Treat it like a password: it goes only in `.env`, which git ignores.
 
-Files are paired with Plex by file name (and size), so this works even if Plex sees the drive under a different path. If Plex can't be reached, the run carries on using the last Plex snapshot. Play links open `app.plex.tv` by default. To use your server's own web app instead, add `PLEX_LINK_BASE=http://localhost:32400/web/index.html` to `.env`. Use `--no-plex` to skip Plex for one run.
+Files are paired with Plex by file name (and size), so this works even if Plex sees the drive under a different path. If Plex can't be reached, the run carries on using the last Plex snapshot. Play links open `app.plex.tv` by default. To use your server's own web app instead, add `PLEX_LINK_BASE=http://localhost:32400/web/index.html` to `.env`. Use `--no-plex` to skip Plex for one run. By default every Plex film library is read; to use only some, list their names, e.g. `PLEX_LIBRARIES=Films`.
 
 ## Outputs
 

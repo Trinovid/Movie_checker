@@ -130,3 +130,16 @@ def test_plex_client_reads_libraries(monkeypatch):
     assert client.machine_id() == "m1"
     assert client.movies() == [{"basename": "alien.mkv", "size_bytes": 5, "rating_key": "9", "title": "Alien",
                                 "year": 1979, "tmdb_id": 348, "imdb_id": None}]
+
+
+def test_plex_libraries_setting_limits_sections(monkeypatch):
+    client = PlexClient("http://plex:32400", "t")
+    monkeypatch.setattr(client, "_get", lambda path, **p: {"Directory": [
+        {"key": "1", "type": "movie", "title": "Films"}, {"key": "2", "type": "movie", "title": "Debrid_Movies"}]})
+    monkeypatch.delenv("PLEX_LIBRARIES", raising=False)
+    assert [s["key"] for s in client.movie_sections()] == ["1", "2"]
+    monkeypatch.setenv("PLEX_LIBRARIES", " films ")
+    assert [s["key"] for s in client.movie_sections()] == ["1"]
+    monkeypatch.setenv("PLEX_LIBRARIES", "Flims")
+    with pytest.raises(PlexError, match="Available: Films, Debrid_Movies"):
+        client.movie_sections()
