@@ -77,12 +77,16 @@ def write_excel(report: dict, output_file: str) -> None:
 
     # ------------------------------------------------------------------ Missing + upcoming
     ws = sheet("Missing", [("Title", 36), ("Year", 7), ("Release Date", 12), ("Collection", 32),
-                           ("Status", 10), ("TMDB", 9)])
+                           ("Status", 10), ("TMDB", 9), ("Possibly owned (check this file)", 60)])
     rows = report["missing"] + report["upcoming"]
     for row, p in enumerate(rows, 1):
         ws.write_row(row, 0, [p["title"], p["year"], p["release_date"], p["collection"],
                               p["status"].capitalize()])
         ws.write_url(row, 5, TMDB_MOVIE.format(p["tmdb_id"]), link, "Open")
+        hints = p.get("maybe_owned") or []
+        if hints:
+            ws.write(row, 6, "; ".join(h["file_name"] + (f" (matched as {h['matched_as']})" if h["matched_as"] else "")
+                                       for h in hints), warn)
     ws.autofilter(0, 0, max(len(rows), 1), 5)
 
     # ------------------------------------------------------------------ Upgrades

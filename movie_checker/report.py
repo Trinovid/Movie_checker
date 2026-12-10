@@ -7,7 +7,9 @@ import json
 import os
 from collections import Counter, defaultdict
 
-from .tmdb import poster_url
+from . import db
+from .plex import play_link
+from .tmdb import _norm, poster_url
 
 # Below these H.264 video bitrates (kbps) a file is flagged as an upgrade candidate.
 BITRATE_FLOOR = {"2160p": 15000, "1080p": 6000, "720p": 3000}
@@ -46,6 +48,38 @@ def upgrade_reasons(f: dict) -> list[str]:
     return reasons
 
 
+def maybe_owned(entry: dict, library: list[dict], limit: int = 3) -> list[dict]:
+    """Files that look like this 'missing' film: usually a wrong match or an unmatched file.
+
+    An unmatched file counts if its guessed title is the missing film's title, or (for titles of
+    6+ letters) contains it. A file matched to another film only counts if its guessed title
+    and year point at the missing film: a likely wrong match, e.g. a remake picked instead.
+    """
+    want = _norm(entry.get("title") or "")
+    if not want:
+        return []
+    hits = []
+    for r in library:
+        if r["tmdb_id"] == entry["tmdb_id"]:
+            continue
+        guess = _norm(r.get("title_guess") or "")
+        year = r.get("year_guess")
+        if r["matched"]:
+            hit = guess == want and (year is None or year == entry.get("year"))
+        else:
+            hit = guess == want or (len(want) >= 6 and (want in guess
+                                                         or want in _norm(os.path.splitext(r["file_name"])[0])))
+        if hit:
+            hits.append({
+                "path": r["path"],
+                "file_name": r["file_name"],
+                "matched_as": f"{r['title']} ({r['year']})" if r["matched"] else None,
+                "same_year": bool(entry.get("year")) and (r.get("year_guess") or r.get("year")) == entry.get("year"),
+            })
+    hits.sort(key=lambda h: (not h["same_year"], h["file_name"]))
+    return hits[:limit]
+
+
 def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict:
     today = today or dt.date.today()
     iso_today = today.isoformat()
@@ -59,6 +93,7 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
     files = [dict(r) for r in conn.execute("SELECT * FROM files WHERE tmdb_id IS NULL OR tmdb_id >= 0")]
     owned_ids = {f["tmdb_id"] for f in files if f["tmdb_id"]}
     copies = Counter(f["tmdb_id"] for f in files if f["tmdb_id"])
+    plex_id = db.get_meta(conn, "plex_machine_id")
 
     # ------------------------------------------------------------------ library rows
     library = []
@@ -66,6 +101,7 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
         m = movies.get(f["tmdb_id"]) or {}
         coll = collections.get(m.get("collection_id")) if m else None
         reasons = upgrade_reasons(f)
+        part = db.plex_part_for(conn, f["path"], f["size_bytes"]) if plex_id else None
         library.append({
             "tmdb_id": f["tmdb_id"],
             "title": m.get("title") or f["title_guess"] or os.path.basename(f["path"]),
@@ -98,8 +134,20 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
             "duplicate": bool(f["tmdb_id"]) and copies[f["tmdb_id"]] > 1,
             "upgrade_reasons": reasons,
             "error": f["error"],
+            "match_source": f["match_source"],
+            "title_guess": f["title_guess"],
+            "year_guess": f["year_guess"],
+            "plex_url": play_link(plex_id, part["rating_key"]) if part else None,
         })
     library.sort(key=lambda r: (r["title"].lower(), r["year"] or 0))
+
+    # Best copy of each owned film (highest resolution, then biggest), for the collections view.
+    best_copy = {}
+    for r in library:
+        if r["tmdb_id"]:
+            key = (RES_ORDER.get(r["resolution"], 0), r["size_gb"])
+            if r["tmdb_id"] not in best_copy or key > best_copy[r["tmdb_id"]][0]:
+                best_copy[r["tmdb_id"]] = (key, r)
 
     # ------------------------------------------------------------------ collections
     coll_rows, missing, upcoming = [], [], []
@@ -121,6 +169,12 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
                 "collection": coll["name"],
                 "collection_id": cid,
             }
+            if status == "owned":
+                copy = best_copy[p["tmdb_id"]][1]
+                entry.update(path=copy["path"], needs_upgrade=bool(copy["upgrade_reasons"]),
+                             plex_url=copy["plex_url"])
+            elif status == "missing":
+                entry["maybe_owned"] = maybe_owned(entry, library)
             entries.append(entry)
             if status == "missing":
                 missing.append(entry)
@@ -136,6 +190,7 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
             "released": released_total,
             "upcoming": sum(1 for e in entries if e["status"] == "upcoming"),
             "complete": owned_count >= released_total,
+            "needs_upgrade": sum(1 for e in entries if e.get("needs_upgrade")),
             "parts": entries,
         })
     coll_rows.sort(key=lambda c: (c["complete"], -(c["released"] - c["owned"]), c["name"]))
@@ -162,6 +217,8 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
         "complete_collections": sum(c["complete"] for c in coll_rows),
         "missing": len(missing),
         "upcoming": len(upcoming),
+        "maybe_owned": sum(1 for e in missing if e.get("maybe_owned")),
+        "plex": bool(plex_id),
     }
 
     def breakdown(key, order=None):

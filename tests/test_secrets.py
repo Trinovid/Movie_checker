@@ -12,6 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEY_PATTERNS = [
     re.compile(r"eyJhbGciOi[A-Za-z0-9_\-]{20,}"),                       # v4 read-access token (JWT)
     re.compile(r"(?i)(tmdb[_-]?api[_-]?key|api_key)\s*[=:]\s*['\"]?[0-9a-f]{32}"),  # v3 key assigned
+    re.compile(r"(?i)plex[_-]?token\s*[=:]\s*['\"]?[A-Za-z0-9_\-]{15,}"),          # Plex token assigned
+    re.compile(r"X-Plex-Token=[A-Za-z0-9_\-]{15,}"),                                 # Plex token in a URL
 ]
 
 

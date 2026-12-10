@@ -16,7 +16,8 @@ import sys
 from . import __version__, db
 from .dashboard import write_dashboard
 from .excel import write_excel
-from .pipeline import enrich, log, scan
+from .pipeline import enrich, log, scan, sync_plex
+from .plex import PlexClient, PlexError
 from .report import build_report
 from .scanner import DEFAULT_MIN_SIZE_MB
 from .tmdb import TMDBClient, TMDBError
@@ -66,6 +67,17 @@ def _client(args) -> TMDBClient | None:
     return TMDBClient(key, language=args.language)
 
 
+def _sync_plex(conn, args) -> None:
+    url, token = os.environ.get("PLEX_URL"), os.environ.get("PLEX_TOKEN")
+    if args.no_plex or not (url and token):
+        return
+    try:
+        stats = sync_plex(conn, PlexClient(url, token))
+        log(f"Plex: {stats['plex_films']} films ({stats['plex_files']} files) read from your Plex server")
+    except PlexError as exc:
+        log(f"! Plex skipped: {exc} (using the last Plex snapshot, if any)")
+
+
 def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", default="movie_checker.db", help="cache database file (default: %(default)s)")
@@ -87,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
                            "a key typed on the command line ends up in your shell history")
     tmdb_opts.add_argument("--language", default="en-US", help="TMDB language for titles (default: %(default)s)")
     tmdb_opts.add_argument("--overrides", default="overrides.csv", help="manual matches CSV (default: %(default)s)")
+    tmdb_opts.add_argument("--no-plex", action="store_true", help="don't use Plex even if PLEX_URL/PLEX_TOKEN are set")
     tmdb_opts.add_argument("--refresh", action="store_true", help="re-fetch all TMDB data and retry failed matches")
 
     parser = argparse.ArgumentParser(prog="movie_checker", description="Scan a movie library, check quality, "
@@ -122,11 +135,14 @@ def main(argv: list[str] | None = None) -> int:
             log(f"Scan: {stats['found']} video files · {stats['probed']} read · {stats['skipped']} unchanged · "
                 f"{stats['removed']} removed · {stats['errors']} errors")
         if args.command in ("run", "enrich"):
+            _sync_plex(conn, args)
             client = _client(args)
             if client:
                 if args.refresh:
                     conn.execute("DELETE FROM search_cache WHERE tmdb_id IS NULL")
                 stats = enrich(conn, client, overrides_path=args.overrides, refresh=args.refresh)
+                if stats["from_plex"]:
+                    log(f"Plex: {stats['from_plex']} file(s) matched using Plex's own identification")
                 log(f"TMDB: {stats['matched']} matched · {stats['unmatched']} not found · "
                     f"{stats['movies_fetched']} films and {stats['collections_fetched']} collections fetched")
         if args.command in ("run", "report"):

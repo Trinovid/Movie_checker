@@ -147,6 +147,8 @@ OWNED = {
 DUPLICATES = [(27205, BD_SCOPE, 148, 14.2, "1080p.BluRay.x264")]
 
 UNMATCHED = [
+    # Looks missing from the Alien collection but is really here: the name didn't match TMDB's "Alien³".
+    ("/media/Movies/Alien 3 (1992)/Alien.3.1992.Assembly.Cut.1080p.mkv", "Alien 3 Assembly Cut", 1992, BD_SCOPE, 145, 22.8),
     ("/media/Movies/_Unsorted/family.holiday.2019.mkv", "family holiday", 2019, HD_720, 42, 2.1),
     ("/media/Movies/_Unsorted/Untitled Project FINAL v3.mp4", "Untitled Project FINAL v3", None, WEB_1080, 95, 3.3),
 ]
@@ -217,4 +219,12 @@ def populate(conn) -> None:
         add(tmdb_id, profile, runtime, size_gb, tail)
     for path, title, year, profile, runtime, size_gb in UNMATCHED:
         db.upsert_file(conn, _file_dict(path, profile, runtime, size_gb), title, year)
+
+    # Pretend every matched film is also in Plex, so the demo shows "Play in Plex" buttons.
+    rows = conn.execute("SELECT path, size_bytes, tmdb_id FROM files WHERE tmdb_id IS NOT NULL").fetchall()
+    db.store_plex(conn, "demo", [
+        {"basename": r["path"].rsplit("/", 1)[-1].lower(), "size_bytes": r["size_bytes"],
+         "rating_key": str(10000 + i), "title": None, "year": None, "tmdb_id": r["tmdb_id"], "imdb_id": None}
+        for i, r in enumerate(rows)
+    ])
     conn.commit()

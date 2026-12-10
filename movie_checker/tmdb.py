@@ -101,6 +101,11 @@ class TMDBClient:
     def movie(self, tmdb_id: int) -> dict:
         return self._get(f"/movie/{tmdb_id}")
 
+    def find_by_imdb(self, imdb_id: str) -> int | None:
+        """TMDB id for an IMDb id (e.g. 'tt0133093'), or None."""
+        results = self._get(f"/find/{imdb_id}", external_source="imdb_id").get("movie_results", [])
+        return results[0]["id"] if results else None
+
     def collection(self, collection_id: int) -> dict:
         return self._get(f"/collection/{collection_id}")
 

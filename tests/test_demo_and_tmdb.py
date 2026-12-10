@@ -11,7 +11,7 @@ def test_demo_report():
     populate(conn)
     report = build_report(conn, today=dt.date(2026, 12, 9), demo=True)
     s = report["stats"]
-    assert s["files"] == 40 and s["unmatched"] == 2 and s["duplicates"] == 2
+    assert s["files"] == 41 and s["unmatched"] == 3 and s["duplicates"] == 2
     assert s["collections"] == 13 and s["complete_collections"] == 6
     assert s["missing"] == 20
     assert [u["title"] for u in report["upcoming"]] == ["Dune: Part Three"]
@@ -84,3 +84,51 @@ def test_no_year_search_does_not_add_distant_namesakes():
     client._get = fake_get
     assert best_match(client.search_movie("Alien vs Predator", 2004), "Alien vs Predator", 2004)["id"] == 395
     assert [r["id"] for r in client.search_movie("Alien vs Predator")] == [1]   # no year: nothing filtered
+
+
+def test_demo_flags_missing_film_that_is_really_owned():
+    conn = db.connect(":memory:")
+    populate(conn)
+    report = build_report(conn, today=dt.date(2026, 12, 9), demo=True)
+    alien3 = next(m for m in report["missing"] if m["title"] == "Alien³")
+    assert alien3["maybe_owned"][0]["file_name"] == "Alien.3.1992.Assembly.Cut.1080p.mkv"
+    assert alien3["maybe_owned"][0]["same_year"]
+    # Unrelated missing films get no hint.
+    assert not next(m for m in report["missing"] if m["title"] == "Toy Story 3")["maybe_owned"]
+    assert report["stats"]["maybe_owned"] == 1
+
+
+def test_collection_parts_carry_quality_and_plex_links():
+    conn = db.connect(":memory:")
+    populate(conn)
+    report = build_report(conn, today=dt.date(2026, 12, 9), demo=True)
+    toy = next(c for c in report["collections"] if c["name"] == "Toy Story Collection")
+    owned = {p["title"]: p for p in toy["parts"] if p["status"] == "owned"}
+    assert owned["Toy Story 2"]["needs_upgrade"]          # DVD copy
+    assert not owned["Toy Story"]["needs_upgrade"]        # Blu-ray remux
+    assert toy["needs_upgrade"] == 1
+    assert owned["Toy Story"]["plex_url"].startswith("https://app.plex.tv/desktop/#!/server/demo/details?key=")
+    # Inception has two copies: the collection-free library still links both, and the 4K copy is "best".
+    inception = [r for r in report["library"] if r["title"] == "Inception"]
+    assert len(inception) == 2 and all(r["plex_url"] for r in inception)
+
+
+def test_maybe_owned_catches_wrong_match_but_not_other_films():
+    from movie_checker.report import maybe_owned
+
+    def row(title_guess, year_guess, tmdb_id, title, year, file_name):
+        return {"title_guess": title_guess, "year_guess": year_guess, "tmdb_id": tmdb_id, "matched": bool(tmdb_id),
+                "title": title, "year": year, "file_name": file_name, "path": "/f/" + file_name}
+
+    prey_2022 = {"tmdb_id": 766507, "title": "Prey", "year": 2022}
+    library = [
+        row("Prey", 2022, 1111, "Prey", 2007, "Prey.2022.2160p.mkv"),      # wrong Prey picked
+        row("Predator", 1987, 106, "Predator", 1987, "Predator.1987.mkv"),  # unrelated
+    ]
+    hits = maybe_owned(prey_2022, library)
+    assert [h["file_name"] for h in hits] == ["Prey.2022.2160p.mkv"]
+    assert hits[0]["matched_as"] == "Prey (2007)" and hits[0]["same_year"]
+
+    # Owning Dune (2021) must not suggest you own Dune (1984).
+    dune_1984 = {"tmdb_id": 841, "title": "Dune", "year": 1984}
+    assert maybe_owned(dune_1984, [row("Dune", 2021, 438631, "Dune", 2021, "Dune.2021.mkv")]) == []
