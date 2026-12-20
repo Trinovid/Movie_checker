@@ -158,6 +158,13 @@
   .toolbar.threshold span { color: var(--text-secondary); }
   .toolbar.threshold label.stereo { margin-left: 16px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
   .toolbar.threshold input[type=checkbox] { accent-color: var(--accent-ink); }
+  .filters { display: grid; gap: 8px; margin-bottom: 16px; font-size: 13px; }
+  .filters fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .filters legend { float: left; width: 84px; color: var(--text-secondary); }
+  .filters label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .filters label.none { opacity: .5; }
+  .filters label span { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .filters input { accent-color: var(--accent-ink); }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
   .seg button { font: inherit; border: 0; background: none; color: var(--text-secondary); padding: 7px 12px; cursor: pointer; min-height: 34px; }
   .seg button + button { border-left: 1px solid var(--border); }
@@ -707,6 +714,16 @@
     return threshold === 0 ? "Off: bitrate is ignored"
       : `${threshold}% of default: 1080p H.264 below ${at(6000)} kbps, 1080p HEVC below ${at(3000)}, 4K HEVC below ${at(7500)}`;
   }
+  // Tick-box filters: ticks in one row widen the list (2160p or 1080p), separate rows narrow it.
+  const reasonKind = r => r.startsWith("Only") ? "Below 1080p" : r.replace(/ (for|\().*/, "");
+  const FILTERS = [
+    ["Resolution", m => [m.resolution], ["2160p", "1080p", "720p", "SD", "Unknown"]],
+    ["Why", m => m.upgrade_reasons.map(reasonKind), ["Low bitrate", ...[...fixedReasons.values()].flat().map(reasonKind)]],
+    ["HDR", m => [m.hdr], R.library.map(m => m.hdr).sort()],
+    ["Audio", m => [m.audio_codec || "Unknown"], R.library.map(m => m.audio_codec || "Unknown").sort()],
+  ].map(([name, values, options]) => ({ name, values, options: [...new Set(options)], on: new Set() }));
+  let showAll = false;
+  const passes = (m, skip) => FILTERS.every(f => f === skip || !f.on.size || f.values(m).some(v => f.on.has(v)));
   function renderUpgradeControls() {
     $("#tab-upgrades").innerHTML = `
       <h2 class="section">Upgrade candidates</h2>
@@ -715,6 +732,11 @@
         <input type="range" id="threshold" min="0" max="200" step="5" value="${threshold}" aria-describedby="thresholdText">
         <span id="thresholdText" aria-live="polite">${esc(thresholdLabel())}</span>
         <label class="stereo"><input type="checkbox" id="flagStereo"${flagStereo ? " checked" : ""}> Flag stereo-only audio</label></div>
+      <div class="filters" id="upFilters">${FILTERS.map((f, i) => `<fieldset><legend>${f.name}</legend>${f.options.map(o =>
+        `<label><input type="checkbox" data-f="${i}" value="${esc(o)}"> ${esc(o)} <span></span></label>`).join("")}</fieldset>`).join("")}</div>
+      <div class="toolbar"><label><input type="checkbox" id="upAll"> Include films that aren't flagged for upgrade</label>
+        <div class="seg"><button id="upClear">Clear filters</button></div>
+        <span class="spacer"></span><span class="result-count" id="upCount" aria-live="polite"></span></div>
       <div id="upgradeList"></div>`;
     const rerate = () => {
       applyThreshold();
@@ -732,14 +754,35 @@
       try { localStorage.setItem("mc-stereo", flagStereo ? "1" : "0"); } catch (err) { /* storage blocked: fine */ }
       rerate();
     });
+    $("#upFilters").addEventListener("change", e => {
+      FILTERS[e.target.dataset.f].on[e.target.checked ? "add" : "delete"](e.target.value);
+      renderUpgrades();
+    });
+    $("#upAll").addEventListener("change", e => { showAll = e.target.checked; renderUpgrades(); });
+    $("#upClear").addEventListener("click", () => {
+      FILTERS.forEach(f => f.on.clear());
+      $("#upFilters").querySelectorAll("input").forEach(x => { x.checked = false; });
+      $("#upAll").checked = showAll = false;
+      renderUpgrades();
+    });
   }
   function renderUpgrades() {
+    const pool = showAll ? R.library : upgrades;
+    const rows = pool.filter(m => passes(m));
+    $("#upCount").textContent = `${fmt(rows.length)} of ${fmt(pool.length)} files`;
+    // Each count is what you'd see from that tick, given the ticks in the other rows.
+    $("#upFilters").querySelectorAll("input").forEach(x => {
+      const f = FILTERS[x.dataset.f];
+      const n = pool.filter(m => passes(m, f) && f.values(m).includes(x.value)).length;
+      x.nextElementSibling.textContent = fmt(n);
+      x.parentElement.classList.toggle("none", !n);
+    });
     $("#upgradeList").innerHTML = `
-      ${upgrades.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th>${S.plex ? "<th>Plex</th>" : ""}</tr></thead><tbody>
-        ${upgrades.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${esc(m.resolution)}</td>
+      ${rows.length ? `<div class="card table-wrap"><table><thead><tr><th>Title</th><th class="num">Year</th><th>Res</th><th>HDR</th><th>Codec</th><th class="num">Video kbps</th><th>Audio</th><th>Why</th>${S.plex ? "<th>Plex</th>" : ""}</tr></thead><tbody>
+        ${rows.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${esc(m.resolution)}</td><td>${esc(m.hdr)}</td>
           <td>${esc(m.video_codec || "")}</td><td class="num">${fmt(m.video_bitrate_kbps || m.overall_bitrate_kbps)}</td>
           <td>${esc([m.audio_codec, m.audio_channels].filter(Boolean).join(" "))}</td><td>${esc(m.upgrade_reasons.join("; "))}</td>${S.plex ? `<td>${playCell(m)}</td>` : ""}</tr>`).join("")}
-      </tbody></table></div>` : `<div class="empty card">No upgrade candidates. Everything meets the quality thresholds.</div>`}`;
+      </tbody></table></div>` : `<div class="empty card">${pool.length ? "No films match these filters." : "No upgrade candidates. Everything meets the quality thresholds."}</div>`}`;
   }
   function renderUnmatched() {
     $("#tab-unmatched").innerHTML = `
