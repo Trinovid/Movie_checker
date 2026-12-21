@@ -8,7 +8,7 @@ import pytest
 
 from movie_checker import db
 from movie_checker.plex import PlexError
-from movie_checker.serve import make_handler
+from movie_checker.serve import Syncer, make_handler
 
 
 class FakePlex:
@@ -77,3 +77,68 @@ def test_rejects_other_sites_and_bad_input(server, body, headers, code):
         headers = {**headers, "Origin": f"http://localhost:{port}"}
     assert _req(port, "POST", "/api/watched", body, headers)[0] == code
     assert plex.calls == []
+
+
+class FakeSyncPlex(FakePlex):
+    def __init__(self, watched=0):
+        super().__init__()
+        self.watched = watched
+
+    def machine_id(self):
+        return "srv"
+
+    def movies(self):
+        return [{"basename": "alien.mkv", "size_bytes": 5, "rating_key": "7", "title": "Alien", "year": 1979,
+                 "tmdb_id": None, "imdb_id": None, "view_count": self.watched, "last_viewed_at": None}]
+
+
+def test_syncer_version_moves_only_when_the_library_changes(tmp_path):
+    folder = tmp_path / "Films"
+    folder.mkdir()
+    path = str(tmp_path / "c.db")
+    plex = FakeSyncPlex()
+    syncer = Syncer(path, plex, [str(folder)], settle_minutes=0)
+    syncer.sync_once()
+    syncer.sync_once()
+    assert syncer.version == 0 and syncer.runs == 2       # nothing changed
+    plex.watched = 1                                      # watched in Plex
+    syncer.sync_once()
+    assert syncer.version == 1
+    with open(folder / "New.Film.2024.mkv", "wb") as fh:  # a new file above the 100 MB minimum
+        fh.truncate(101 * 1024 * 1024)
+    stats = syncer.sync_once()
+    assert stats["probed"] == 1 and syncer.version == 2
+    assert syncer.sync_once()["skipped"] == 0 and syncer.version == 2   # re-read (it errors) but nothing new
+
+
+def test_marking_watched_is_not_reported_back_as_a_change(server):
+    port, _, path = server
+    syncer = Syncer(path, FakeSyncPlex(), [], settle_minutes=0)
+    syncer.sync_once()
+    conn = db.connect(path)
+    conn.execute("UPDATE plex_parts SET view_count = 1")
+    syncer.rebaseline(conn)                               # what the watched endpoint does after its update
+    conn.close()
+    syncer.plex.watched = 1                               # Plex now agrees
+    syncer.sync_once()
+    assert syncer.version == 0
+
+
+def test_sync_endpoint_wakes_the_syncer(tmp_path):
+    path = str(tmp_path / "c.db")
+    db.connect(path).close()
+    syncer = Syncer(path, FakeSyncPlex(), [], settle_minutes=0)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(path, FakePlex(), port, syncer))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        ok = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}
+        assert _req(port, "POST", "/api/sync", {}, {"Content-Type": "application/json", "Origin": "https://evil.example"})[0] == 403
+        assert _req(port, "POST", "/api/sync", {}, ok)[0] == 200 and syncer.wake.is_set()
+        status = json.loads(_req(port, "GET", "/api/status")[1])
+        assert set(status) >= {"version", "busy", "last_sync", "runs"}
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

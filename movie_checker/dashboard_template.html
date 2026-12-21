@@ -253,6 +253,11 @@
   }
   .btn-watch:hover { background: var(--surface-2); }
   .btn-watch:disabled { opacity: .5; cursor: wait; }
+  #liveBanner {
+    display: flex; gap: 12px; align-items: center; margin: 0 0 16px; padding: 10px 10px 10px 16px; border-radius: 10px;
+    background: var(--series-1-soft); color: var(--text-primary); font-size: 13px;
+  }
+  #liveBanner .btn-watch { margin: 0 0 0 auto; }
   th.sel, td.sel { width: 1%; padding-right: 0; }
   td.sel input, th.sel input { accent-color: var(--accent-ink); width: 16px; height: 16px; cursor: pointer; }
   #selBar {
@@ -455,6 +460,43 @@
 
   // ---------------------------------------------------------------- header + tabs
   $("#generated").textContent = `Updated ${R.generated_at}`;
+  // From `serve`: the server re-scans in the background; offer a refresh when its version moves on.
+  if (R.live) {
+    const btn = document.createElement("button");
+    btn.className = "theme-btn"; btn.type = "button"; btn.id = "syncBtn"; btn.textContent = "Sync now";
+    $("#themeBtn").before(btn);
+    const syncedText = st => `Synced ${st.last_sync || "—"}${st.settling ? ` · ${st.settling} file${st.settling === 1 ? "" : "s"} still copying` : ""}`;
+    $("#generated").textContent = syncedText(R);
+    const status = () => fetch("/api/status", { cache: "no-store" }).then(r => r.json());
+    const offerRefresh = () => {
+      if ($("#liveBanner")) return;
+      const b = document.createElement("div"); b.id = "liveBanner"; b.setAttribute("role", "status");
+      b.innerHTML = `<span>Your library changed since this page loaded.</span><button class="btn-watch" type="button">Refresh</button>`;
+      b.querySelector("button").addEventListener("click", () => location.reload());
+      $("nav.tabs").after(b);
+    };
+    const check = st => {
+      $("#generated").textContent = syncedText(st);
+      $("#generated").title = st.error ? `Last sync had a problem: ${st.error}` : "";
+      if (st.version !== R.version) offerRefresh();
+      return st;
+    };
+    setInterval(() => status().then(check).catch(() => { $("#generated").textContent = "Not connected: is the serve window still open?"; }), 30000);
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; btn.textContent = "Syncing…";
+      try {
+        const before = await status();
+        await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        let st = before;
+        for (let i = 0; i < 180 && st.runs === before.runs; i++) {   // wait for the sync it started (up to 3 min)
+          await new Promise(r => setTimeout(r, 1000)); st = await status();
+        }
+        check(st);
+        if (st.version === R.version) toast(st.error ? `Sync finished with a problem: ${st.error}` : "No changes: the dashboard is up to date");
+      } catch (err) { toast("Couldn't reach the serve window: is it still open?"); }
+      btn.disabled = false; btn.textContent = "Sync now";
+    });
+  }
   if (R.demo) $("#demoBadge").hidden = false;
 
   const byPath = new Map(R.library.map(m => [m.path, m]));
