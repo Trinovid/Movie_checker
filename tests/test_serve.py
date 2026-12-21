@@ -8,7 +8,7 @@ import pytest
 
 from movie_checker import db
 from movie_checker.plex import PlexError
-from movie_checker.serve import Syncer, make_handler
+from movie_checker.serve import Server, Syncer, make_handler, serve
 
 
 class FakePlex:
@@ -34,7 +34,7 @@ def server(tmp_path):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     plex = FakePlex()
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(path, plex, port))
+    httpd = Server(("127.0.0.1", port), make_handler(path, plex, port))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield port, plex, path
     httpd.shutdown()
@@ -131,7 +131,7 @@ def test_sync_endpoint_wakes_the_syncer(tmp_path):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(path, FakePlex(), port, syncer))
+    httpd = Server(("127.0.0.1", port), make_handler(path, FakePlex(), port, syncer))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         ok = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}
@@ -142,3 +142,11 @@ def test_sync_endpoint_wakes_the_syncer(tmp_path):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_second_launch_opens_the_running_dashboard(server, monkeypatch):
+    port, plex, path = server
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    assert serve(path, plex, port=port) == 0          # port taken by our own server: just open it
+    assert opened == [f"http://127.0.0.1:{port}/"]

@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import threading
 import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -27,6 +28,12 @@ from .report import build_report
 from .tmdb import TMDBError
 
 MAX_KEYS = 5000
+
+
+class Server(ThreadingHTTPServer):
+    # The stdlib default lets a second server share the port on Windows; we want the bind to fail instead.
+    allow_reuse_address = False
+    daemon_threads = True
 
 
 class Syncer:
@@ -176,8 +183,28 @@ def make_handler(db_path: str, plex: PlexClient, port: int, syncer: Syncer | Non
     return Handler
 
 
+def already_running(port: int) -> bool:
+    """True if our own dashboard server answers on this port."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=3) as resp:
+            return "version" in json.load(resp)
+    except (OSError, ValueError):
+        return False
+
+
 def serve(db_path: str, plex: PlexClient, port: int = 8765, open_browser: bool = True,
           syncer: Syncer | None = None) -> int:
+    url = f"http://127.0.0.1:{port}/"
+    try:  # take the port first, so a second launch can just open the running dashboard
+        server = Server(("127.0.0.1", port), make_handler(db_path, plex, port, syncer))
+    except OSError as exc:
+        if already_running(port):
+            log(f"The dashboard is already running: opening {url}")
+            if open_browser:
+                webbrowser.open(url)
+            return 0
+        log(f"Error: can't use port {port} ({exc}). Try --port with another number.")
+        return 2
     if syncer:
         log("Checking the film folders and Plex for changes ...")
         stats = syncer.sync_once()
@@ -186,13 +213,7 @@ def serve(db_path: str, plex: PlexClient, port: int = 8765, open_browser: bool =
             + (f". ! {syncer.error}" if syncer.error else ""))
         threading.Thread(target=syncer.run_forever, daemon=True).start()
         log(f"Re-checking every {syncer.every / 60:g} minutes, or when you press Sync now.")
-    try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(db_path, plex, port, syncer))
-    except OSError as exc:
-        log(f"Error: can't use port {port} ({exc}). Try --port with another number.")
-        return 2
-    url = f"http://127.0.0.1:{port}/"
-    log(f"Dashboard with Plex controls: {url}  (Ctrl+C to stop)")
+    log(f"Dashboard with Plex controls: {url}  (keep this window open; Ctrl+C or close it to stop)")
     if open_browser:
         webbrowser.open(url)
     try:
