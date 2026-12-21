@@ -5,6 +5,7 @@
     python -m movie_checker enrich                       # just refresh TMDB data
     python -m movie_checker report                       # rebuild Excel + dashboard from the cache
     python -m movie_checker demo                         # sample dashboard, no key or files needed
+    python -m movie_checker serve                        # dashboard that can mark films watched in Plex
 """
 
 from __future__ import annotations
@@ -111,10 +112,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("enrich", parents=[common, tmdb_opts], help="match files and fetch collections from TMDB")
     sub.add_parser("report", parents=[common], help="write Excel and dashboard from the cache")
     sub.add_parser("demo", parents=[common], help="write a demo dashboard from built-in sample data")
+    serve_p = sub.add_parser("serve", parents=[common], help="open the dashboard with Plex watched controls")
+    serve_p.add_argument("--port", type=int, default=8765, help="local port (default: %(default)s)")
+    serve_p.add_argument("--no-browser", action="store_true", help="don't open the browser")
+    serve_p.add_argument("--no-plex", action="store_true", help=argparse.SUPPRESS)
 
     load_env_file()
     argv = sys.argv[1:] if argv is None else argv
-    if not argv or argv[0] not in {"run", "scan", "enrich", "report", "demo", "-h", "--help", "--version"}:
+    if not argv or argv[0] not in {"run", "scan", "enrich", "report", "demo", "serve", "-h", "--help", "--version"}:
         argv = ["run", *argv]
     args = parser.parse_args(argv)
 
@@ -126,6 +131,18 @@ def main(argv: list[str] | None = None) -> int:
         args.excel_name = args.excel_name if args.excel_name != "movie_list.xlsx" else "demo_movie_list.xlsx"
         _outputs(conn, args, demo=True)
         return 0
+
+    if args.command == "serve":
+        url, token = os.environ.get("PLEX_URL"), os.environ.get("PLEX_TOKEN")
+        if not (url and token):
+            log("Error: serve needs PLEX_URL and PLEX_TOKEN in .env.")
+            return 2
+        from .serve import serve
+        conn = db.connect(args.db)
+        _sync_plex(conn, args)  # fresh watched status before the page opens
+        conn.commit()
+        conn.close()
+        return serve(args.db, PlexClient(url, token), port=args.port, open_browser=not args.no_browser)
 
     conn = db.connect(args.db)
     try:

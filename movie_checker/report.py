@@ -145,6 +145,10 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
             "title_guess": f["title_guess"],
             "year_guess": f["year_guess"],
             "plex_url": play_link(plex_id, part["rating_key"]) if part else None,
+            "plex_key": part["rating_key"] if part else None,
+            "watched": bool(part and part["view_count"]),
+            "watched_on": dt.date.fromtimestamp(part["last_viewed_at"]).isoformat()
+                          if part and part["view_count"] and part["last_viewed_at"] else None,
         })
     library.sort(key=lambda r: (r["title"].lower(), r["year"] or 0))
 
@@ -226,6 +230,7 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
         "upcoming": len(upcoming),
         "maybe_owned": sum(1 for e in missing if e.get("maybe_owned")),
         "plex": bool(plex_id),
+        "watched": sum(1 for r in library if r["watched"]),
     }
 
     def breakdown(key, order=None):

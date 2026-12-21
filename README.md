@@ -57,6 +57,8 @@ If your films are in Plex, Movie Checker can use it in two ways:
 
 - **Better matching.** Plex has already identified every film, so each file Plex knows gets Plex's TMDB id (or its IMDb id, converted to TMDB) instead of a guess from the file name. Wrongly matched films that showed up as "missing" usually go away. A line in `overrides.csv` still beats Plex.
 - **Play in Plex.** A ▶ button on posters (on hover), in the film details panel and in the Library and Upgrades tables opens the film in Plex, one click from playing. It's handy for checking a file the Upgrades tab flags.
+- **Watched status.** Films you've watched in Plex get a **✓ Watched** tag, a Watched column in the Library and Upgrades tables, and a Watched filter in both. It's the watched status of the Plex account the token belongs to, read each time the checker runs. The Overview tab adds a **Watched** tile, a watched-vs-not-yet section by resolution and genre (with the hours left to watch), and your recently watched films.
+- **Mark films watched from the dashboard.** Run `python -m movie_checker serve`. It reads the latest watched status from Plex, then opens the dashboard at `http://127.0.0.1:8765/`. Tick films in the Library table or the Upgrades table (the header box ticks every film shown), then use **Mark watched** / **Mark unwatched** in the bar at the bottom; the details panel has the same button for one film. Changes go straight to Plex. Keep the window open while you use the page and press Ctrl+C to stop it. Your token stays in that program and never goes into the page, and it only accepts changes from its own page on this PC. The `dashboard.html` file you open directly stays read-only.
 
 Add two lines to your `.env`:
 
@@ -113,6 +115,7 @@ python -m movie_checker scan FOLDER...  # only refresh the file cache
 python -m movie_checker enrich          # only refresh TMDB data
 python -m movie_checker report          # only rebuild Excel and the dashboard from the cache
 python -m movie_checker demo            # sample dashboard
+python -m movie_checker serve           # dashboard that can mark films watched in Plex (--port, --no-browser)
 ```
 
 Useful options:
