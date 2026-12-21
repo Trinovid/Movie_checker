@@ -102,6 +102,9 @@ def test_full_pipeline(library, tmp_path):
     assert wb.sheetnames == ["Movies", "Collections", "Missing", "Upgrades", "Unmatched"]
     assert wb["Missing"].max_row == 4     # header + 2 missing + 1 upcoming
     assert isinstance(wb["Movies"]["Q2"].value, (int, float))  # size stored as a number, not text
+    ups = wb["Upgrades"]
+    assert [c.value for c in ups[1]][10:] == ["Size GB", "Reasons", "File"]
+    assert ups["C2"].value == "720p" and isinstance(ups["K2"].value, (int, float)) and ups["M2"].hyperlink
 
     html = tmp_path / "dash.html"
     write_dashboard(report, str(html))

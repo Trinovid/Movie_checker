@@ -57,6 +57,8 @@ If your films are in Plex, Movie Checker can use it in two ways:
 
 - **Better matching.** Plex has already identified every film, so each file Plex knows gets Plex's TMDB id (or its IMDb id, converted to TMDB) instead of a guess from the file name. Wrongly matched films that showed up as "missing" usually go away. A line in `overrides.csv` still beats Plex.
 - **Play in Plex.** A ▶ button on posters (on hover), in the film details panel and in the Library and Upgrades tables opens the film in Plex, one click from playing. It's handy for checking a file the Upgrades tab flags.
+- **Watched status.** Films you've watched in Plex get a **✓ Watched** tag, a Watched column in the Library and Upgrades tables, and a Watched filter in both. It's the watched status of the Plex account the token belongs to, read each time the checker runs. The Overview tab adds a **Watched** tile, a watched-vs-not-yet section by resolution and genre (with the hours left to watch), and your recently watched films.
+- **Mark films watched from the dashboard.** Run `python -m movie_checker serve`. It reads the latest watched status from Plex, then opens the dashboard at `http://127.0.0.1:8765/`. Tick films in the Library table or the Upgrades table (the header box ticks every film shown), then use **Mark watched** / **Mark unwatched** in the bar at the bottom; the details panel has the same button for one film. Changes go straight to Plex. Keep the window open while you use the page and press Ctrl+C to stop it. Your token stays in that program and never goes into the page, and it only accepts changes from its own page on this PC. The `dashboard.html` file you open directly stays read-only.
 
 Add two lines to your `.env`:
 
@@ -113,6 +115,7 @@ python -m movie_checker scan FOLDER...  # only refresh the file cache
 python -m movie_checker enrich          # only refresh TMDB data
 python -m movie_checker report          # only rebuild Excel and the dashboard from the cache
 python -m movie_checker demo            # sample dashboard
+python -m movie_checker serve           # dashboard that can mark films watched in Plex (--port, --no-browser)
 ```
 
 Useful options:
@@ -135,7 +138,7 @@ Useful options:
 - **HDR** can be `DV + HDR10`, `HDR10+`, `HDR10`, `HLG` or `SDR`. Dolby Vision is detected from MediaInfo's HDR format field.
 - **Audio** shows the best track in the file (TrueHD Atmos beats a stereo commentary track). All tracks are listed in *All Audio Tracks*.
 - **Video kbps** comes from the video stream where available. *Overall kbps* is the whole file and is calculated from size ÷ duration if MediaInfo doesn't report it.
-- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. On the dashboard's **Upgrades** tab, the **Bitrate threshold** slider scales these from 0% (bitrate ignored) to 200% and updates every tab straight away. Next to it, **Flag stereo-only audio** is off by default, since stereo is no loss on TV speakers; tick it if you use a surround system. Both settings are remembered. Below them, tick boxes filter the list by **Resolution**, **Why**, **HDR** and **Audio** (ticks in one row add up, separate rows narrow the list); **Include films that aren't flagged for upgrade** applies them to the whole library. The Excel file always uses the defaults, which you can change in `movie_checker/report.py`.
+- **Upgrade?** lists the reasons a file is flagged. Bitrate floors are 15/6/3 Mbps for 2160p/1080p/720p H.264, and half that for HEVC and AV1. On the dashboard's **Upgrades** tab, the **Bitrate threshold** slider scales these from 0% (bitrate ignored) to 200% and updates every tab straight away. Next to it, **Flag stereo-only audio** is off by default, since stereo is no loss on TV speakers; tick it if you use a surround system. Both settings are remembered. Below them, tick boxes filter the list by **Resolution**, **Why**, **HDR** and **Audio** (ticks in one row add up, separate rows narrow the list); **Include films that aren't flagged for upgrade** applies them to the whole library. The table (and the Excel **Upgrades** sheet) lists each file's resolution, HDR, bit depth, aspect ratio, video codec and bitrate, audio codec and channels, size and location; click a column heading to sort. The Excel file always uses the defaults, which you can change in `movie_checker/report.py`.
 
 ## Development
 
