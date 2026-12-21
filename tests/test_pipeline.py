@@ -117,6 +117,20 @@ def test_full_pipeline(library, tmp_path):
     assert stats["removed"] == 1
 
 
+def test_scan_leaves_files_still_being_written_for_later(library, tmp_path):
+    conn = db.connect(":memory:")
+    old = os.path.getmtime(next(library.rglob("Inception.2010.mkv"))) - 3600
+    for f in library.rglob("*.mkv"):
+        os.utime(f, (old, old))
+    fresh = next(library.rglob("Inception.2010.mkv"))
+    os.utime(fresh, None)                       # just modified: maybe still copying
+    stats = scan(conn, [str(library)], min_size_mb=0, settle_seconds=600)
+    assert stats["settling"] == 1 and stats["probed"] == 2
+    assert not conn.execute("SELECT 1 FROM files WHERE path LIKE '%Inception%'").fetchone()
+    stats = scan(conn, [str(library)], min_size_mb=0)   # settled: picked up now
+    assert stats["probed"] == 1 and stats["skipped"] == 2
+
+
 def test_ignore_override_hides_file(library, tmp_path):
     conn = db.connect(":memory:")
     scan(conn, [str(library)], min_size_mb=0)

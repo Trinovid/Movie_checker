@@ -59,6 +59,7 @@ If your films are in Plex, Movie Checker can use it in two ways:
 - **Play in Plex.** A ▶ button on posters (on hover), in the film details panel and in the Library and Upgrades tables opens the film in Plex, one click from playing. It's handy for checking a file the Upgrades tab flags.
 - **Watched status.** Films you've watched in Plex get a **✓ Watched** tag, a Watched column in the Library and Upgrades tables, and a Watched filter in both. It's the watched status of the Plex account the token belongs to, read each time the checker runs. The Overview tab adds a **Watched** tile, a watched-vs-not-yet section by resolution and genre (with the hours left to watch), and your recently watched films.
 - **Mark films watched from the dashboard.** Run `python -m movie_checker serve`. It reads the latest watched status from Plex, then opens the dashboard at `http://127.0.0.1:8765/`. Tick films in the Library table or the Upgrades table (the header box ticks every film shown), then use **Mark watched** / **Mark unwatched** in the bar at the bottom; the details panel has the same button for one film. Changes go straight to Plex. Keep the window open while you use the page and press Ctrl+C to stop it. Your token stays in that program and never goes into the page, and it only accepts changes from its own page on this PC. The `dashboard.html` file you open directly stays read-only.
+- **It keeps itself up to date.** While `serve` runs, it re-checks the film folders, Plex and TMDB every 5 minutes (`--sync-every`), and the **Sync now** button in the header checks straight away. Only new or changed files are read, so a check takes seconds. Files changed in the last 10 minutes (`--settle`) are left for the next check, because they may still be copying or downloading. When something changed, the page shows a **Refresh** banner instead of reloading under you. It watches the folders your last scan used; pass folders to `serve` to change that.
 
 Add two lines to your `.env`:
 
@@ -115,7 +116,7 @@ python -m movie_checker scan FOLDER...  # only refresh the file cache
 python -m movie_checker enrich          # only refresh TMDB data
 python -m movie_checker report          # only rebuild Excel and the dashboard from the cache
 python -m movie_checker demo            # sample dashboard
-python -m movie_checker serve           # dashboard that can mark films watched in Plex (--port, --no-browser)
+python -m movie_checker serve [FOLDER]  # live dashboard: auto-sync + mark watched in Plex (--sync-every, --settle, --port)
 ```
 
 Useful options:

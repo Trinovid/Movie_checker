@@ -143,6 +143,16 @@ def is_extra(path: str, root: str) -> bool:
     return bool(EXTRA_NAME_RE.search(stem))
 
 
+def _starts_empty(path: str) -> bool:
+    """True if the first 64 KB are all zero bytes: a torrent client reserved the file but never wrote its start."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(65536)
+        return bool(head) and not any(head)
+    except OSError:
+        return False
+
+
 def find_video_files(root: str, min_size_mb: float = DEFAULT_MIN_SIZE_MB) -> Iterator[str]:
     min_bytes = min_size_mb * 1024 * 1024
     for dirpath, dirnames, filenames in os.walk(root):
@@ -178,7 +188,8 @@ def probe(path: str) -> FileInfo:
         info.error = f"Could not read tracks: {exc}"
         return info
     if not any(t.track_type == "Video" for t in media.tracks):
-        info.error = "No video track: the file may be damaged or an unfinished download"
+        info.error = ("Starts with empty data: an unfinished download (space reserved but never filled). Re-download it"
+                      if _starts_empty(path) else "No video track: the file may be damaged or an unfinished download")
     return info
 
 
