@@ -174,7 +174,7 @@ def _file_dict(path, profile, runtime, size_gb):
     overall = int(size * 8 / (runtime * 60) / 1000)
     channels = profile["audio_channels"]
     return {
-        "path": path, "size_bytes": size, "mtime": time.time(), **profile,
+        "path": path, "size_bytes": size, "mtime": time.time() - sum(path.encode()) % 400 * 86400, **profile,
         "resolution": _res(profile["width"], profile["height"]),
         "overall_bitrate_kbps": overall,
         "aspect_ratio": f"{profile['width'] / profile['height']:.2f}:1",

@@ -105,7 +105,7 @@ def test_plex_client_reads_libraries(monkeypatch):
         "/library/sections": {"MediaContainer": {"Directory": [{"key": "1", "type": "movie"}, {"key": "2", "type": "show"}]}},
         "/library/sections/1/all": {"MediaContainer": {"Metadata": [
             {"ratingKey": "9", "title": "Alien", "year": 1979, "Guid": [{"id": "tmdb://348"}], "viewCount": 2,
-             "lastViewedAt": 1700000000,
+             "lastViewedAt": 1700000000, "addedAt": 1600000000,
              "Media": [{"Part": [{"file": "/f/Alien.mkv", "size": 5}]}]}]}},
     }
 
@@ -131,7 +131,7 @@ def test_plex_client_reads_libraries(monkeypatch):
     assert client.machine_id() == "m1"
     assert client.movies() == [{"basename": "alien.mkv", "size_bytes": 5, "rating_key": "9", "title": "Alien",
                                 "year": 1979, "tmdb_id": 348, "imdb_id": None, "view_count": 2,
-                                "last_viewed_at": 1700000000}]
+                                "last_viewed_at": 1700000000, "added_at": 1600000000}]
 
 
 def test_plex_libraries_setting_limits_sections(monkeypatch):

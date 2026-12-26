@@ -284,6 +284,8 @@
   th .arrow { font-size: 10px; margin-left: 3px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody tr:hover { background: var(--surface-2); }
+  .grid-2 + .grid-2 { margin-top: 16px; }
+  td.date { white-space: nowrap; }
   td.why { min-width: 260px; }
   td.path { color: var(--text-secondary); font-size: 12px; word-break: break-all; min-width: 240px; }
   .row-link { cursor: pointer; }
@@ -654,6 +656,15 @@
         </tbody></table></div>` : `<div class="empty">Nothing watched yet.</div>`}</div>
     </div>`;
   }
+  function renderAdded() {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const newest = R.library.slice().sort((a, b) => b.added_on.localeCompare(a.added_on)).slice(0, 12);
+    return `<div class="grid-2" style="grid-template-columns:1fr"><div class="card panel"><h2>Recently added</h2>
+      <p class="caption">${fmt(R.library.filter(m => m.added_on >= since).length)} files added in the last 30 days. For the full list, sort the Library by date added.</p>
+      <div class="table-wrap"><table><thead><tr><th>Film</th><th class="num">Year</th><th>Quality</th><th>Added</th></tr></thead><tbody>
+        ${newest.map(m => `<tr class="row-link" data-path="${esc(m.path)}"><td>${esc(m.title)}</td><td class="num">${esc(m.year || "")}</td><td>${chips(m)}</td><td>${esc(m.added_on)}</td></tr>`).join("")}
+      </tbody></table></div></div></div>`;
+  }
   function renderOverview() {
     const W = S.plex ? watchedSummary() : null;
     const nearly = R.collections.filter(c => !c.complete).slice().sort((a, b) =>
@@ -682,6 +693,7 @@
         <div class="card panel"><h2>Files by video codec</h2><p class="caption">H.265 and AV1 need about half the bitrate of H.264</p>
           ${hbar(topN(R.breakdowns.video_codec, 6), S.files)}</div>
       </div>
+      ${renderAdded()}
       ${W ? renderWatched(W) : ""}
       <div class="grid-2">
       <div class="card panel">
@@ -787,7 +799,7 @@
   const COLS = [
     ["title", "Title"], ["year", "Year", "num"], ["resolution", "Res"], ["hdr", "HDR"], ["video_codec", "Codec"],
     ["video_bitrate_kbps", "Video kbps", "num"], ["audio_codec", "Audio"], ["audio_channels", "Ch"],
-    ["size_gb", "GB", "num"], ["collection", "Collection"],
+    ["size_gb", "GB", "num"], ["added_on", "Added", "date"], ["collection", "Collection"],
   ];
   if (S.plex) COLS.splice(COLS.length - 1, 0, ["watched_label", "Watched"]);
   const RES_RANK = { "2160p": 4, "1080p": 3, "720p": 2, "SD": 1, "Unknown": 0 };
@@ -808,7 +820,7 @@
           <select id="libColl" aria-label="Collection"><option value="">Any collection</option><option value="__in">In a collection</option><option value="__none">Not in a collection</option>${uniq("collection").map(v => `<option>${esc(v)}</option>`).join("")}</select>
           ${S.plex ? `<select id="libWatched" aria-label="Watched"><option value="">Watched or not</option><option value="1">Watched</option><option value="0">Not watched</option></select>` : ""}
           <select id="libSort" aria-label="Sort">
-            <option value="title">Sort: Title</option><option value="year">Sort: Year</option>
+            <option value="title">Sort: Title</option><option value="added_on">Sort: Date added</option><option value="year">Sort: Year</option>
             <option value="size_gb">Sort: Size</option><option value="video_bitrate_kbps">Sort: Bitrate</option>
             <option value="resolution">Sort: Resolution</option><option value="rating">Sort: TMDB rating</option></select>
           <span class="spacer"></span><span class="result-count" id="libCount"></span>
@@ -882,7 +894,7 @@
     ["title", "Title"], ["year", "Year", "num"], ["resolution", "Res"], ["hdr", "HDR"],
     ["color_depth", "Bit depth", "num", m => m.color_depth ? `${m.color_depth}-bit` : ""], ["aspect_ratio", "Aspect"],
     ["video_codec", "Codec"], ["kbps", "Video kbps", "num", m => fmt(m.video_bitrate_kbps || m.overall_bitrate_kbps)], ["audio_codec", "Audio"], ["audio_channels", "Ch"],
-    ["size_gb", "GB", "num", m => m.size_gb.toFixed(1)], ...(S.plex ? [["watched_label", "Watched"]] : []), ["why", "Why", "why", m => m.upgrade_reasons.join("; ")], ["path", "File", "path"],
+    ["size_gb", "GB", "num", m => m.size_gb.toFixed(1)], ["added_on", "Added", "date"], ...(S.plex ? [["watched_label", "Watched"]] : []), ["why", "Why", "why", m => m.upgrade_reasons.join("; ")], ["path", "File", "path"],
   ];
   const up = { sort: "title", dir: 1 };
   const passes = (m, skip) => FILTERS.every(f => f === skip || !f.on.size || f.values(m).some(v => f.on.has(v)));
@@ -985,7 +997,8 @@
         </div></div>
         ${m.upgrade_reasons.length ? `<div class="reasons"><b>Upgrade candidate</b><ul>${m.upgrade_reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
         <dl>
-          ${row("Watched", m.watched_label)}
+          ${row("Added", m.added_on)}
+        ${row("Watched", m.watched_label)}
           ${row("Collection", m.collection)}
           ${row("Genres", (m.genres || []).join(", "))}
           ${row("Resolution", m.width ? `${m.resolution} (${m.width}×${m.height})` : m.resolution)}
