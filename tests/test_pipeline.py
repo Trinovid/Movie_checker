@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 import shutil
@@ -170,3 +171,14 @@ def test_bitrate_floor():
     assert bitrate_floor({"resolution": "1080p", "video_codec": "H.264"}) == 6000
     assert bitrate_floor({"resolution": "2160p", "video_codec": "H.265"}) == 7500
     assert bitrate_floor({"resolution": "SD"}) is None
+
+
+def test_added_date_is_plexs_or_else_the_files():
+    conn = db.connect(":memory:")
+    for name in ("Alien", "Heat"):
+        db.upsert_file(conn, {"path": f"/f/{name}.mkv", "size_bytes": 5, "mtime": 1_700_000_000}, name, None)
+    db.store_plex(conn, "srv", [{"basename": "alien.mkv", "size_bytes": 5, "rating_key": "7", "title": "Alien",
+                                 "year": 1979, "tmdb_id": None, "imdb_id": None, "added_at": 1_600_000_000}])
+    added = {r["title"]: r["added_on"] for r in build_report(conn)["library"]}
+    assert added == {"Alien": dt.date.fromtimestamp(1_600_000_000).isoformat(),
+                     "Heat": dt.date.fromtimestamp(1_700_000_000).isoformat()}

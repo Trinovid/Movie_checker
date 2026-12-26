@@ -149,6 +149,8 @@ def build_report(conn, today: dt.date | None = None, demo: bool = False) -> dict
             "watched": bool(part and part["view_count"]),
             "watched_on": dt.date.fromtimestamp(part["last_viewed_at"]).isoformat()
                           if part and part["view_count"] and part["last_viewed_at"] else None,
+            # When Plex first saw the film; the file's own date if Plex doesn't have it.
+            "added_on": dt.date.fromtimestamp((part and part["added_at"]) or f["mtime"]).isoformat(),
         })
     library.sort(key=lambda r: (r["title"].lower(), r["year"] or 0))
 
